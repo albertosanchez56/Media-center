@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { FileDialog } from '../../import/file-dialog';
 import { ImportTransport } from '../../import/import-transport';
+import { ImportSession } from '../../import/import-session';
+import { LibraryCard, LibraryListRequest, LibraryPage, LibraryTransport } from '../../library/library-transport';
 import { LIBRARIES } from '../../navigation/navigation';
 import { LibraryViewComponent } from './library-view.component';
 
@@ -20,14 +22,49 @@ class FakeDialog extends FileDialog {
   }
 }
 
+class FakeLibrary extends LibraryTransport {
+  calls: LibraryListRequest[] = [];
+  page: LibraryPage = { items: [], hasMore: false };
+  failure: string | null = null;
+  handler: ((request: LibraryListRequest) => Promise<LibraryPage>) | null = null;
+
+  list(request: LibraryListRequest): Promise<LibraryPage> {
+    this.calls.push({
+      library: request.library,
+      cursor: request.cursor === null ? null : { ...request.cursor },
+    });
+    if (this.handler !== null) {
+      return this.handler(request);
+    }
+    if (this.failure !== null) {
+      return Promise.reject(this.failure);
+    }
+    return Promise.resolve(this.page);
+  }
+}
+
+function card(id: number, libraryTitle: string, cover: string | null): LibraryCard {
+  return {
+    id,
+    title: libraryTitle,
+    artist: 'Artista',
+    album: 'Disco',
+    durationMs: 1000,
+    cover,
+  };
+}
+
 describe('LibraryViewComponent', () => {
   const dialog = new FakeDialog();
+  let library: FakeLibrary;
 
   beforeEach(async () => {
+    library = new FakeLibrary();
     await TestBed.configureTestingModule({
       imports: [LibraryViewComponent],
       providers: [
         { provide: FileDialog, useValue: dialog },
+        { provide: LibraryTransport, useValue: library },
         {
           provide: ImportTransport,
           useValue: {
@@ -86,5 +123,105 @@ describe('LibraryViewComponent', () => {
     expect(element.querySelector('h1')?.textContent).toContain('Vídeos');
     expect(element.querySelector('.summary')?.textContent).toContain('Películas');
     expect(element.querySelector('.summary')?.textContent).toContain('clip.mp4');
+  });
+
+  it('shows only the active library and keeps each card id', async () => {
+    library.page = {
+      hasMore: false,
+      items: [card(11, 'Cancion', 'embedded/11.jpg'), card(12, '', 'embedded/nota.tiff')],
+    };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    const music = LIBRARIES.find((entry) => entry.id === 'music')!;
+    fixture.componentRef.setInput('library', music);
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const articles = [...element.querySelectorAll('article')];
+    expect(articles.map((article) => article.getAttribute('data-item-id'))).toEqual(['11', '12']);
+    expect(element.textContent).toContain('Cancion');
+    expect(element.textContent).toContain('Sin título');
+    expect(element.textContent).toContain('Artista');
+    expect(element.textContent).toContain('0:01');
+    expect(element.querySelector('img')?.getAttribute('src')).toBe('http://cover.localhost/embedded/11.jpg');
+    expect(articles[1].querySelector('img')).toBeNull();
+    expect(library.calls[0].cursor).toBeNull();
+    expect(library.calls[0].library).toBe('music');
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('keeps the list when one cover fails and switches view without another query', async () => {
+    library.page = { hasMore: false, items: [card(4, 'Cancion', 'embedded/4.jpg')] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const before = library.calls.length;
+    element.querySelector('img')!.dispatchEvent(new Event('error'));
+    await fixture.whenStable();
+    expect(element.querySelector('img')).toBeNull();
+    expect(element.querySelector('article app-icon')).not.toBeNull();
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+    expect(element.textContent).toContain('Cancion');
+
+    element.querySelector<HTMLButtonElement>('[aria-pressed="false"]')!.click();
+    await fixture.whenStable();
+    expect(element.querySelector('.cards')?.getAttribute('data-view')).toBe('list');
+    expect(element.querySelector('.album')?.textContent).toContain('Disco');
+    expect(library.calls.length).toBe(before);
+  });
+
+  it('reloads after an import and discards a response from the previous library', async () => {
+    const pending: { release: (page: LibraryPage) => void } = {
+      release: () => undefined,
+    };
+    library.handler = (request) => {
+      if (request.library === 'music') {
+        return new Promise((resolve) => {
+          pending.release = resolve;
+        });
+      }
+      return Promise.resolve({ hasMore: false, items: [card(9, 'Video', null)] });
+    };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Cargando la biblioteca');
+    expect(fixture.nativeElement.textContent).not.toContain('Todavía no hay');
+
+    fixture.componentRef.setInput('library', LIBRARIES[1]);
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    pending.release({ hasMore: false, items: [card(3, 'Musica tardía', null)] });
+    await Promise.resolve();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('Video');
+    expect(element.textContent).not.toContain('Musica tardía');
+    expect(element.querySelector('article')?.getAttribute('data-item-id')).toBe('9');
+
+    const calls = library.calls.length;
+    library.handler = () => Promise.resolve({ hasMore: false, items: [card(9, 'Video', null)] });
+    TestBed.inject(ImportSession).libraryRevision.update((value) => value + 1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(library.calls.length).toBeGreaterThan(calls);
+    expect(library.calls.at(-1)?.library).toBe('video');
+  });
+
+  it('shows an error instead of the empty library and retries the same page', async () => {
+    library.failure = 'No se ha podido leer la biblioteca.';
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[2]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('No se ha podido leer');
+    expect(element.textContent).not.toContain('Todavía no hay');
+    library.failure = null;
+    library.page = { hasMore: false, items: [card(1, 'Pelicula', null)] };
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.includes('Reintentar'))!.click();
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Pelicula');
+    expect(library.calls.at(-1)?.cursor).toBeNull();
   });
 });

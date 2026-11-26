@@ -18,20 +18,20 @@ export const LIBRARIES: readonly Library[] = [
     name: 'Música',
     icon: 'music',
     emptyTitle: 'Todavía no hay música en tu biblioteca',
-    emptyText: 'Las canciones aparecerán aquí cuando la importación esté disponible.',
+    emptyText: 'Importa canciones para verlas aquí.',
   },
   {
     id: 'video',
     name: 'Vídeos',
     icon: 'video',
     emptyTitle: 'Todavía no hay vídeos en tu biblioteca',
-    emptyText: 'Los vídeos aparecerán aquí cuando la importación esté disponible.',
+    emptyText: 'Importa vídeos para verlos aquí.',
   },
   {
     id: 'movie',
     name: 'Películas',
     icon: 'movie',
     emptyTitle: 'Todavía no hay películas en tu biblioteca',
-    emptyText: 'Las películas aparecerán aquí cuando la importación esté disponible.',
+    emptyText: 'Importa películas para verlas aquí.',
   },
 ];

@@ -4,15 +4,66 @@
     <p class="eyebrow">Biblioteca</p>
     <h1>{{ library().name }}</h1>
   </div>
-  <button type="button" class="import-button" (click)="openImport()">Importar</button>
+  <div class="view-actions">
+    <div class="view-switch" role="group" aria-label="Presentación">
+      <button type="button" [attr.aria-pressed]="view() === 'grid'" (click)="view.set('grid')">Cuadrícula</button>
+      <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">Lista</button>
+    </div>
+    <button type="button" class="import-button" (click)="openImport()">Importar</button>
+  </div>
 </header>
 
 <app-import-panel />
 
-<div class="library-content">
-  <app-empty-state
-    [icon]="library().icon"
-    [heading]="library().emptyTitle"
-    [text]="library().emptyText"
-  />
+<div class="library-content" [class.is-placeholder]="catalog.cards().length === 0">
+  @if (catalog.loading() && catalog.cards().length === 0) {
+    <p class="status" role="status">Cargando la biblioteca…</p>
+  } @else if (catalog.error() && catalog.cards().length === 0) {
+    <div class="status">
+      <p role="alert">{{ catalog.error() }}</p>
+      <button type="button" (click)="retry()">Reintentar</button>
+    </div>
+  } @else if (catalog.cards().length === 0) {
+    <app-empty-state
+      [icon]="library().icon"
+      [heading]="library().emptyTitle"
+      [text]="library().emptyText"
+    />
+  } @else {
+    <div class="cards" [attr.data-view]="view()">
+      @for (card of catalog.cards(); track card.id) {
+        <article class="card" [attr.data-item-id]="card.id">
+          <div class="cover">
+            @if (imageOf(card); as url) {
+              <img [src]="url" alt="" (error)="coverFailed(card.id)" />
+            } @else {
+              <app-icon [name]="library().icon" />
+            }
+          </div>
+          <div class="text">
+            <h2>{{ shownTitle(card) }}</h2>
+            @if (card.artist.trim()) {
+              <p class="artist">{{ card.artist }}</p>
+            }
+            @if (card.album.trim()) {
+              <p class="album">{{ card.album }}</p>
+            }
+          </div>
+          @if (shownDuration(card); as duration) {
+            <p class="duration" [attr.aria-label]="'Duración ' + duration">{{ duration }}</p>
+          }
+        </article>
+      }
+    </div>
+    <div #sentinel class="sentinel" aria-hidden="true"></div>
+    @if (catalog.error(); as message) {
+      <div class="status">
+        <p role="alert">{{ message }}</p>
+        <button type="button" (click)="retry()">Reintentar</button>
+      </div>
+    }
+    @if (catalog.loading()) {
+      <p class="status" role="status">Cargando la biblioteca…</p>
+    }
+  }
 </div>

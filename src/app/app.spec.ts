@@ -3,6 +3,7 @@ import { App } from './app';
 import { BridgeService } from './bridge/bridge.service';
 import { FileDialog } from './import/file-dialog';
 import { ImportTransport } from './import/import-transport';
+import { LibraryTransport } from './library/library-transport';
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
@@ -42,6 +43,12 @@ describe('App', () => {
             cancel: () => Promise.resolve(),
             listen: () => Promise.resolve(() => undefined),
             addCard: () => Promise.resolve({ itemId: 1, library: 'music', title: '', message: '' }),
+          },
+        },
+        {
+          provide: LibraryTransport,
+          useValue: {
+            list: () => Promise.resolve({ items: [], hasMore: false }),
           },
         },
       ],

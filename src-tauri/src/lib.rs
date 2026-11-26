@@ -4,6 +4,7 @@ mod db;
 #[cfg(all(debug_assertions, windows))]
 mod engine;
 mod import;
+mod library;
 mod storage;
 mod tags;
 
@@ -11,7 +12,14 @@ mod tags;
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(import::ImportRuntime::default());
+        .manage(import::ImportRuntime::default())
+        .register_uri_scheme_protocol("cover", |context, request| {
+            library::respond(
+                context.app_handle(),
+                request.method().as_str(),
+                request.uri().path(),
+            )
+        });
 
     #[cfg(all(debug_assertions, windows))]
     let builder = builder
@@ -24,6 +32,7 @@ pub fn run() {
             cards::commands::library_add_card,
             cards::commands::library_select_image,
             cards::commands::library_delete_card,
+            library::commands::library_list,
             engine::commands::engine_open,
             engine::commands::engine_stop,
             engine::commands::engine_set_pause,
@@ -48,6 +57,7 @@ pub fn run() {
         cards::commands::library_add_card,
         cards::commands::library_select_image,
         cards::commands::library_delete_card,
+        library::commands::library_list,
     ]);
 
     let app = builder

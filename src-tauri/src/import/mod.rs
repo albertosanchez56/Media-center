@@ -427,11 +427,7 @@ fn import_file(
 
     if mode == Mode::Copy {
         let _ = journal::set_stage(db, id, "completed", None);
-        return report_of(
-            &source_text,
-            "completed",
-            "La ficha se ha guardado. La lista de la biblioteca se mostrará más adelante.",
-        );
+        return report_of(&source_text, "completed", "La ficha se ha guardado.");
     }
 
     if cancel.load(Ordering::SeqCst) {

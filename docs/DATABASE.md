@@ -349,7 +349,9 @@ Cada cambio posterior es una migración nueva, con su número en `schema_migrati
 
 ## Ejemplo de lectura
 
-Para pintar una canción, la aplicación:
+F4.1 no usa este recorrido completo. Su listado lee la ficha y la ruta relativa de la imagen seleccionada. No une el archivo físico, no muestra la ruta y no marca el archivo ausente: esa señal queda en F4.4. El orden del listado es el título con `COLLATE NOCASE` y después el `id`. La migración 1 no cambia.
+
+Para pintar el detalle o la reproducción de una canción, cuando esas pantallas existan, la aplicación:
 
 1. Lee la ficha en `media_items`.
 2. Lee su vínculo `primary` y, si existe, el `associated_video`.

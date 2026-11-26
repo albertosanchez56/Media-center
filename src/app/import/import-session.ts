@@ -25,6 +25,7 @@ export class ImportSession {
   readonly error = signal<string | null>(null);
   readonly folder = signal<{ path: string; state: string } | null>(null);
   readonly results = signal<ImportItem[]>([]);
+  readonly libraryRevision = signal(0);
 
   show(section: LibraryId): void {
     if (!this.libraryChosen && this.selection() === null) {
@@ -85,6 +86,7 @@ export class ImportSession {
         path,
       });
       this.results.set([{ source: path, state: 'completed', message: report.message }]);
+      this.libraryRevision.update((value) => value + 1);
     } catch (error) {
       this.error.set(describeError(error));
     } finally {
@@ -143,6 +145,9 @@ export class ImportSession {
     }
     this.running.set(false);
     void this.refreshFolder();
+    if (progress.items.some((item) => item.state === 'completed')) {
+      this.libraryRevision.update((value) => value + 1);
+    }
     const pending = progress.items.filter((item) =>
       item.state === 'failed' || item.state === 'needs_review' || item.state === 'ready_for_db',
     );

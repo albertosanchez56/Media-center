@@ -227,6 +227,26 @@ describe('ImportSession', () => {
     expect(session.pending()).toBe(false);
   });
 
+  it('marks the visible library for reload only after a card is saved', async () => {
+    expect(session.libraryRevision()).toBe(0);
+    dialog.filesResult = 'C:\\uno.mp4';
+    await session.pick('files');
+    await session.copy();
+    transport.emit({
+      finished: true,
+      items: [{ source: 'C:\\uno.mp4', state: 'failed', message: 'No cabe' }],
+    });
+    expect(session.libraryRevision()).toBe(0);
+    transport.emit({
+      finished: true,
+      items: [{ source: 'C:\\uno.mp4', state: 'completed', message: 'Lista' }],
+    });
+    expect(session.libraryRevision()).toBe(1);
+    dialog.oneResult = 'C:\\Biblioteca\\tema.mp4';
+    await session.addAnother();
+    expect(session.libraryRevision()).toBe(2);
+  });
+
   it('asks to cancel and does not request a delete', async () => {
     dialog.filesResult = 'C:\\uno.mp4';
     await session.pick('files');

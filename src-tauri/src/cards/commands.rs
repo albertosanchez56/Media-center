@@ -54,8 +54,7 @@ pub fn library_add_card(app: AppHandle, request: AddCardRequest) -> Result<CardR
         item_id: created.id,
         library: created.library,
         title: created.title,
-        message: "La ficha se ha guardado. La lista de la biblioteca se mostrará más adelante."
-            .into(),
+        message: "La ficha se ha guardado.".into(),
     })
 }
 

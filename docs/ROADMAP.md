@@ -1,13 +1,13 @@
 # Media Center — Hoja de ruta
 
 Estado del documento: planificación inicial. El desarrollo ha empezado con la fase 1 y el esquema de datos está aprobado.  
-Última actualización: 2026-11-11.
+Última actualización: 2026-11-26.
 
 Cada tarea es un incremento pequeño. No se inicia una tarea hasta cerrar las decisiones de las que depende. El seguimiento vivo está en [PROGRESS.md](PROGRESS.md).
 
 Leyenda de estados: pendiente, bloqueada, en curso, hecha.
 
-Las tareas hechas de la fase 0 son documentación. F1.1 dejó una aplicación de escritorio vacía. F1.2 añadió un comando de prueba de Rust invocado desde la interfaz. F1.3 colocó el armazón visual de cuatro zonas sin datos reales. F1.4 y F1.5 estudiaron la integración de libmpv en el diagnóstico de desarrollo y eligieron libmpv dentro del proceso (DC-17). F3.1 permite elegir archivos o una carpeta y la biblioteca de destino. F3.2 los copia o los mueve a la carpeta administrada y crea la ficha principal. F3.3 rellena esa ficha con las etiquetas que el archivo ya trae y guarda la portada incrustada cuando el formato se puede leer. La lista de la biblioteca todavía no se muestra. No hay reproducción ni descargas para la persona usuaria.
+Las tareas hechas de la fase 0 son documentación. F1.1 dejó una aplicación de escritorio vacía. F1.2 añadió un comando de prueba de Rust invocado desde la interfaz. F1.3 colocó el armazón visual de cuatro zonas sin datos reales. F1.4 y F1.5 estudiaron la integración de libmpv en el diagnóstico de desarrollo y eligieron libmpv dentro del proceso (DC-17). F3.1 permite elegir archivos o una carpeta y la biblioteca de destino. F3.2 los copia o los mueve a la carpeta administrada y crea la ficha principal. F3.3 rellena esa ficha con las etiquetas que el archivo ya trae y guarda la portada incrustada cuando el formato se puede leer. F4.1 muestra las fichas de Música, Vídeos y Películas en lista y en cuadrícula. No hay búsqueda, favoritos, edición, reproducción ni descargas para la persona usuaria.
 
 ## Fase 0 — Cerrar la planificación
 
@@ -187,13 +187,13 @@ Objetivo: incorporar archivos a la biblioteca elegida y crear su ficha, con el p
   - Un archivo sin metadatos crea igualmente la ficha, con el nombre de archivo como título provisional.
   - La imagen personalizada, cuando exista más adelante, no ocupa el sitio del archivo de la portada extraída.
 
-MP3, FLAC y M4A/MP4 se leen. Si la etiqueta trae título, artista, álbum, género, año, descripción o duración, esos valores entran en la ficha. La portada se guarda solo si su contenido es JPEG, PNG, GIF, BMP o TIFF y no supera 8 MiB. WebP no está en la API de lectura de lofty 0.25.5 y no se guarda. MKV y WebM siguen importándose con el título provisional y sin portada. Un fallo de lectura deja la ficha provisional de F3.2 y no cambia el borrado del original. Los campos que la persona haya editado no se sustituyen. La lista visual sigue en F4.1.
+MP3, FLAC y M4A/MP4 se leen. Si la etiqueta trae título, artista, álbum, género, año, descripción o duración, esos valores entran en la ficha. La portada se guarda solo si su contenido es JPEG, PNG, GIF, BMP o TIFF y no supera 8 MiB. WebP no está en la API de lectura de lofty 0.25.5 y no se guarda. MKV y WebM siguen importándose con el título provisional y sin portada. Un fallo de lectura deja la ficha provisional de F3.2 y no cambia el borrado del original. Los campos que la persona haya editado no se sustituyen. La lista visual se muestra desde F4.1.
 
 ### F3.4 Importar un MP4 a cualquiera de las tres bibliotecas
 
 - **Estado:** hecha el 2026-11-11
 - **Depende de:** F3.2
-- **Descripción:** El contenedor no decide la biblioteca. Tres MP4 independientes, cada uno con una pista de vídeo y otra de audio, se guardan como música, vídeo o película según la elección hecha al importar. Cada importación crea una ficha, conserva las etiquetas y la portada, y no reutiliza el archivo físico de otra ficha. Un MP4 sin pista de audio también se importa: lofty 0.25.5 no lee sus etiquetas porque exige una pista de audio, así que la ficha queda provisional y conserva la biblioteca elegida. La pieza de prueba llamada `write_mp4` sigue siendo un M4A solo de audio; no se usa como prueba de vídeo. Reutilizar un mismo archivo en varias bibliotecas quedó después en F3.5. La lista visual sigue en F4.1.
+- **Descripción:** El contenedor no decide la biblioteca. Tres MP4 independientes, cada uno con una pista de vídeo y otra de audio, se guardan como música, vídeo o película según la elección hecha al importar. Cada importación crea una ficha, conserva las etiquetas y la portada, y no reutiliza el archivo físico de otra ficha. Un MP4 sin pista de audio también se importa: lofty 0.25.5 no lee sus etiquetas porque exige una pista de audio, así que la ficha queda provisional y conserva la biblioteca elegida. La pieza de prueba llamada `write_mp4` sigue siendo un M4A solo de audio; no se usa como prueba de vídeo. Reutilizar un mismo archivo en varias bibliotecas quedó después en F3.5. La lista visual se muestra desde F4.1.
 - **Criterios de aceptación:**
   - El mismo tipo de archivo MP4 puede guardarse como música, como vídeo o como película según la elección hecha al importar.
   - La importación crea una ficha y aparece en la biblioteca elegida.
@@ -202,7 +202,7 @@ MP3, FLAC y M4A/MP4 se leen. Si la etiqueta trae título, artista, álbum, géne
 
 - **Estado:** hecha el 2026-11-26
 - **Depende de:** F3.2. La función está confirmada en DC-21
-- **Descripción:** Crear otra ficha en otra biblioteca reutilizando el archivo físico ya administrado, sin duplicar el fichero. La acción solo admite un archivo que ya está dentro de la carpeta administrada y registrado en `stored_files`. No usa `file_operations.source_path` como identidad, porque el original pudo cambiar después de la importación. El archivo tiene que existir en esa ubicación, corresponder al registro, estar disponible, no ser un enlace ni un punto de unión, y coincidir en tamaño y fecha. Si el registro tiene identificador de archivo o huella, también tienen que coincidir. Si hay duda, la operación se rechaza y no se tocan archivos ni fichas. Como máximo hay una ficha por biblioteca y archivo. La ficha nueva vuelve a leer las etiquetas y guarda su propia portada; no hereda el título editado, el favorito ni las imágenes de la otra. Esa lectura ocurre fuera de la transacción. Después, una transacción `IMMEDIATE` vuelve a comprobar el archivo y que esa biblioteca no tenga ya ficha, e inserta `media_items`, `item_files` y `media_images`. Si el alta falla, no queda una ficha incompleta y solo se limpia la imagen nueva que haya quedado sin referencias. Eliminar una ficha no borra el archivo multimedia. No hay botón de borrado: el comando existe para las pruebas y para F4.1. La importación ordinaria sigue creando una sola ficha. La lista visual sigue en F4.1.
+- **Descripción:** Crear otra ficha en otra biblioteca reutilizando el archivo físico ya administrado, sin duplicar el fichero. La acción solo admite un archivo que ya está dentro de la carpeta administrada y registrado en `stored_files`. No usa `file_operations.source_path` como identidad, porque el original pudo cambiar después de la importación. El archivo tiene que existir en esa ubicación, corresponder al registro, estar disponible, no ser un enlace ni un punto de unión, y coincidir en tamaño y fecha. Si el registro tiene identificador de archivo o huella, también tienen que coincidir. Si hay duda, la operación se rechaza y no se tocan archivos ni fichas. Como máximo hay una ficha por biblioteca y archivo. La ficha nueva vuelve a leer las etiquetas y guarda su propia portada; no hereda el título editado, el favorito ni las imágenes de la otra. Esa lectura ocurre fuera de la transacción. Después, una transacción `IMMEDIATE` vuelve a comprobar el archivo y que esa biblioteca no tenga ya ficha, e inserta `media_items`, `item_files` y `media_images`. Si el alta falla, no queda una ficha incompleta y solo se limpia la imagen nueva que haya quedado sin referencias. Eliminar una ficha no borra el archivo multimedia. No hay botón de borrado: el comando existe para las pruebas. F4.1 no lo muestra. La importación ordinaria sigue creando una sola ficha. La lista visual se muestra desde F4.1.
 - **Criterios de aceptación:**
   - La segunda ficha tiene sus propios metadatos y sus propias imágenes, y el fichero no se duplica.
   - Eliminar una de las dos fichas deja el archivo disponible para la otra.
@@ -214,9 +214,9 @@ Objetivo: ver, buscar y filtrar lo importado.
 
 ### F4.1 Listar una biblioteca en lista y en cuadrícula
 
-- **Estado:** bloqueada
+- **Estado:** hecha el 2026-11-26
 - **Depende de:** F3.2 y F1.3
-- **Descripción:** Mostrar las fichas de la biblioteca seleccionada en el menú lateral.
+- **Descripción:** Música, Vídeos y Películas muestran solo las fichas de su columna `library`. La vista inicial de la sesión es la cuadrícula y se puede cambiar a lista; no se recuerda al cerrar. El orden es `title COLLATE NOCASE` y, a igual título, `id`. `NOCASE` solo pliega el ASCII. La primera página no lleva cursor: una cadena vacía no significa «primera página», así que un título vacío también sale. Cada página pide 49 filas y devuelve 48, y la condición del cursor usa la misma colación que `ORDER BY`, para no saltar ni repetir títulos iguales. La consulta no une `stored_files`. La portada se pide con el protocolo `cover`, solo si la ruta ya decodificada queda dentro de la carpeta de imágenes, no es absoluta, no atraviesa el directorio, no es un enlace ni un punto de unión, y está registrada en `media_images`. JPEG, PNG, GIF y BMP se muestran. TIFF se guarda, pero la interfaz enseña el icono de la biblioteca sin pedirlo. Si una imagen falla, solo esa ficha usa el icono. No se activa el acceso general a archivos locales. Al terminar una importación con alguna ficha guardada, la biblioteca visible se recarga sin reiniciar. Cambiar de biblioteca descarta la respuesta que todavía no ha llegado. No hay búsqueda, favoritos, edición, reproducción ni borrado de fichas.
 - **Criterios de aceptación:**
   - Música, Vídeos y Películas muestran solo sus fichas.
   - La persona puede alternar entre lista y cuadrícula.
@@ -632,7 +632,7 @@ Podrán entrar en una hoja de ruta posterior cuando se decida abordarlas.
 
 1. La documentación de planificación queda en F0.1, F0.2, F0.3 y F0.4. El esquema inicial está aprobado y la migración 1 ya está creada.
 2. La fase 1 está hecha: ventana, puente, armazón e integración de libmpv dentro del proceso (DC-17).
-3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. La lista de la biblioteca sigue en F4.1. La escritura de etiquetas sigue en DP-11.
+3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. La búsqueda sigue en F4.2. La escritura de etiquetas sigue en DP-11.
 4. Importar, consultar, editar y crear playlists (fases 3 a 6).
 5. Completar la reproducción y el vídeo asociado (fases 7 y 8) con la integración ya elegida.
 6. Añadir la reconciliación de archivos y las descargas por lotes (fases 9 y 10).

@@ -246,12 +246,13 @@ En la barra de iconos los textos siguen en el DOM, ocultos solo visualmente, y c
 
 ### Límites actuales de F1.3
 
-- No hay datos reales: las bibliotecas y las playlists muestran siempre su estado vacío.
+- Desde F4.1, Música, Vídeos y Películas muestran sus fichas en cuadrícula o en lista. Las playlists siguen en su estado vacío.
 - La barra inferior y el panel derecho no reproducen nada. Sus controles están deshabilitados.
 - Por debajo de 900 px el panel derecho no tiene alternativa. Conserva su área propia en la rejilla y su componente independiente para mostrarse más adelante como panel desplegable o vista alternativa, pero eso no está implementado.
-- No hay búsqueda, filtros, descargas ni ajustes en la interfaz. Desde F3.2, Música, Vídeos y Películas tienen un acceso Importar: elige archivos o una carpeta, la biblioteca de destino, y puede copiar o mover. La lista de la biblioteca sigue vacía hasta F4.1. Las subcarpetas no se recorren; importarlas está pendiente de decidir.
+- No hay búsqueda, filtros, descargas ni ajustes en la interfaz. Desde F3.2, Música, Vídeos y Películas tienen un acceso Importar: elige archivos o una carpeta, la biblioteca de destino, y puede copiar o mover. Desde F4.1, al guardar una ficha la biblioteca visible se actualiza sin reiniciar. Las subcarpetas no se recorren; importarlas está pendiente de decidir.
 - No hay router: la navegación es el signal de `NavigationService`.
-- Las llamadas a Rust de la interfaz son el puente de diagnóstico, el motor experimental de desarrollo y, desde F3.2, el estado de la carpeta y la importación.
+- Las llamadas a Rust de la interfaz son el puente de diagnóstico, el motor experimental de desarrollo, el estado de la carpeta, la importación y, desde F4.1, `library_list`.
+- Las portadas no salen del disco de la persona ni del protocolo general de archivos. Un esquema propio `cover` responde solo a `GET` de una imagen registrada en `media_images` cuya ruta, después de decodificarla, está dentro de la carpeta de imágenes del identificador y no es un enlace ni un punto de unión. La política de contenido permite `http://cover.localhost` y `https://cover.localhost` en `img-src`, en el encabezado de producción y en la etiqueta meta que usa el servidor de desarrollo. No se añade `asset:` ni un alcance de disco.
 
 ## Comunicación entre interfaz y Rust
 
@@ -306,7 +307,7 @@ Quitar una ficha borra sus vínculos, sus apariciones en playlists y sus filas d
 5. Con el archivo ya verificado en el destino, el adaptador de etiquetas lo abre en solo lectura. Si la lectura vale, prepara título, artista, álbum, género, año, descripción y duración. Si falla, o si el tamaño o la fecha cambian durante la lectura, la ficha usa el título provisional del nombre de archivo.
 6. Si hay una portada cuya firma es JPEG, PNG, GIF, BMP o TIFF y no pasa de 8 MiB, la aplicación escribe antes una copia nueva en la carpeta de imágenes. No sustituye un archivo ya existente. WebP no se guarda: lofty 0.25.5 no lo reconoce en su lectura. MKV y WebM no se leen y siguen el alta provisional.
 7. En una transacción corta, Rust crea la ficha, el archivo físico, el vínculo y, si hubo portada, la fila de imagen con origen `embedded`. Si esa transacción falla, solo se borra la imagen nueva de ese intento que haya quedado sin referencia.
-8. La interfaz mostrará la ficha para corregirla. Esa pantalla no está hecha: la lista sigue en F4.1 y la edición en la fase 5.
+8. La biblioteca visible muestra la ficha guardada, sin reiniciar. Corregirla sigue en la fase 5.
 
 Si el alta de la ficha falla después de haber dejado el archivo en el destino, el original de un movimiento no se elimina. La operación queda para la recuperación. Un fallo de etiquetas no añade borrados ni cambia ese criterio.
 
