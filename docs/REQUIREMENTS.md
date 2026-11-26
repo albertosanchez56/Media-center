@@ -28,7 +28,7 @@ El esquema de [DATABASE.md](DATABASE.md) que da forma a estos requisitos está a
 | B-08 | Se pueden crear playlists | Confirmado |
 | B-09 | Se pueden crear colecciones | Previsto. Falta definir en qué se diferencian de una playlist |
 | B-10 | Habrá categorías personalizadas | Previsto. Las reglas exactas están pendientes |
-| B-11 | Un mismo archivo físico puede tener fichas distintas, cada una con sus metadatos y sus imágenes | Confirmado (DC-21). La importación crea una sola ficha. Ofrecer la segunda es F3.5 |
+| B-11 | Un mismo archivo físico puede tener fichas distintas, cada una con sus metadatos y sus imágenes | Confirmado (DC-21). La importación crea una sola ficha. La segunda está hecha en F3.5 |
 
 ### Detalles pendientes de biblioteca
 

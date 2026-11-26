@@ -1,11 +1,11 @@
 # Media Center — Visión del proyecto
 
 Estado del documento: planificación inicial, con el esquema de datos aprobado.  
-Última actualización: 2026-11-11.
+Última actualización: 2026-11-26.
 
 Este documento describe qué es Media Center, a quién se dirige la primera versión y qué queda fuera de ella. Los requisitos detallados están en [REQUIREMENTS.md](REQUIREMENTS.md). Las decisiones cerradas y las que siguen abiertas están en [DECISIONS.md](DECISIONS.md).
 
-El esquema de SQLite descrito en [DATABASE.md](DATABASE.md) está aprobado (DC-18). La migración 1 crea la base al arrancar. El volumen se guarda en `app_settings`. F3.1 elige archivos o una carpeta y la biblioteca de destino. F3.2 copia o mueve esa selección a la carpeta administrada y crea la ficha principal. F3.3 rellena título, artista, álbum, género, año, descripción y duración cuando el archivo los trae en un formato que lofty 0.25.5 puede leer, y guarda la portada incrustada en la carpeta de imágenes. F3.4 comprueba que un MP4 entra en la biblioteca elegida, sea música, vídeos o películas. La lista de la biblioteca, la segunda ficha y el resto de las fases posteriores no han empezado.
+El esquema de SQLite descrito en [DATABASE.md](DATABASE.md) está aprobado (DC-18). La migración 1 crea la base al arrancar. El volumen se guarda en `app_settings`. F3.1 elige archivos o una carpeta y la biblioteca de destino. F3.2 copia o mueve esa selección a la carpeta administrada y crea la ficha principal. F3.3 rellena título, artista, álbum, género, año, descripción y duración cuando el archivo los trae en un formato que lofty 0.25.5 puede leer, y guarda la portada incrustada en la carpeta de imágenes. F3.4 comprueba que un MP4 entra en la biblioteca elegida, sea música, vídeos o películas. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada, sin copiarlo. La lista de la biblioteca y el resto de las fases posteriores no han empezado.
 
 ## Qué es
 
@@ -36,7 +36,6 @@ Forman parte de la dirección del producto, con el detalle todavía abierto:
 - Categorías personalizadas.
 - Colecciones, como concepto distinto de las playlists.
 - Escritura opcional de etiquetas dentro de archivos compatibles.
-- Usar un mismo archivo físico en varias bibliotecas. Está confirmado (DC-21) y se implementa en F3.5.
 
 El diseño visual concreto se definirá por etapas. La estructura general de la ventana sí está descrita en los requisitos: menú lateral, zona central, panel derecho de reproducción musical y controles globales.
 

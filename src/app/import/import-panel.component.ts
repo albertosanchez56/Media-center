@@ -19,6 +19,17 @@ export class ImportPanelComponent {
     return this.libraries.find((library) => library.id === id)?.name ?? id;
   }
 
+  protected canAddCard(): boolean {
+    const folder = this.session.folder();
+    return (
+      !this.session.pending() &&
+      !this.session.running() &&
+      folder !== null &&
+      folder.state !== 'unavailable' &&
+      folder.state !== 'missing'
+    );
+  }
+
   protected canImport(): boolean {
     const folder = this.session.folder();
     return (

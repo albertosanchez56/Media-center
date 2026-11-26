@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import {
+  AddCardReport,
+  AddCardRequest,
   FolderStatus,
   ImportProgress,
   ImportRequest,
@@ -20,6 +22,10 @@ export class TauriImportTransport extends ImportTransport {
 
   cancel(): Promise<void> {
     return invoke<void>('import_cancel');
+  }
+
+  addCard(request: AddCardRequest): Promise<AddCardReport> {
+    return invoke<AddCardReport>('library_add_card', { request });
   }
 
   async listen(handler: (progress: ImportProgress) => void): Promise<() => void> {

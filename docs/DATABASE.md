@@ -1,7 +1,7 @@
 # Media Center — Esquema inicial de datos
 
 Estado del documento: esquema inicial aprobado el 2026-11-09 (DC-18).  
-Última actualización: 2026-11-09.
+Última actualización: 2026-11-26.
 
 Este documento es el esquema de la primera migración. Las rutas están decididas en DC-22. La migración 1 está en `src-tauri/migrations/0001_initial.sql` y crea estas tablas al arrancar. No se modifica una migración ya aplicada. Categorías y colecciones llegan después, en tablas nuevas (DC-16).
 
@@ -11,7 +11,7 @@ Los requisitos están en [REQUIREMENTS.md](REQUIREMENTS.md). Las decisiones cerr
 
 - SQLite guarda la biblioteca. Las imágenes viven en disco y la base guarda la referencia.
 - El archivo físico (`stored_files`), la ficha (`media_items`) y el vínculo (`item_files`) son registros distintos.
-- Un mismo archivo físico puede tener varias fichas, en bibliotecas distintas, sin duplicar el fichero (DC-21). La importación confirmada crea una sola ficha. Ofrecer la segunda es F3.5.
+- Un mismo archivo físico puede tener varias fichas, en bibliotecas distintas, sin duplicar el fichero (DC-21). La importación confirmada crea una sola ficha. La segunda está hecha en F3.5 y solo admite un archivo ya registrado en la carpeta administrada.
 - Un archivo puede quedar referenciado en su ruta original, sin copiarlo ni moverlo (DC-19). La columna existe desde la primera migración. La función se implementa en F9.3.
 - Los metadatos personalizados y las imágenes pertenecen a cada ficha. Editar la ficha no reescribe el archivo multimedia.
 - Los campos que la persona ha editado prevalecen sobre una lectura posterior. La duración real del archivo no es uno de esos campos.

@@ -25,6 +25,7 @@
   </fieldset>
 
   <p class="note">Carpeta: {{ folderLabel() }}</p>
+  <p class="note">Otra ficha registra en la biblioteca elegida un archivo que ya está en esta carpeta. No lo copia.</p>
 
   <div class="actions">
     <button type="button" [disabled]="session.pending() || session.running()" (click)="session.pick('files')">
@@ -35,6 +36,7 @@
     </button>
     <button type="button" [disabled]="!canImport()" (click)="session.copy()">Copiar</button>
     <button type="button" [disabled]="!canImport()" (click)="session.move()">Mover</button>
+    <button type="button" [disabled]="!canAddCard()" (click)="session.addAnother()">Otra ficha</button>
     @if (session.running()) {
       <button type="button" (click)="session.cancel()">Cancelar importación</button>
     }

@@ -1,3 +1,4 @@
+mod cards;
 mod commands;
 mod db;
 #[cfg(all(debug_assertions, windows))]
@@ -20,6 +21,9 @@ pub fn run() {
             import::commands::import_folder_status,
             import::commands::import_start,
             import::commands::import_cancel,
+            cards::commands::library_add_card,
+            cards::commands::library_select_image,
+            cards::commands::library_delete_card,
             engine::commands::engine_open,
             engine::commands::engine_stop,
             engine::commands::engine_set_pause,
@@ -41,6 +45,9 @@ pub fn run() {
         import::commands::import_folder_status,
         import::commands::import_start,
         import::commands::import_cancel,
+        cards::commands::library_add_card,
+        cards::commands::library_select_image,
+        cards::commands::library_delete_card,
     ]);
 
     let app = builder

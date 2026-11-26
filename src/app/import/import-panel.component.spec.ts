@@ -14,6 +14,7 @@ describe('ImportPanelComponent', () => {
           useValue: {
             openFiles: () => Promise.resolve(null),
             openFolder: () => Promise.resolve('C:\\Musica'),
+            openFile: () => Promise.resolve(null),
           },
         },
         {
@@ -23,6 +24,12 @@ describe('ImportPanelComponent', () => {
             start: () => Promise.resolve(),
             cancel: () => Promise.resolve(),
             listen: () => Promise.resolve(() => undefined),
+            addCard: () => Promise.resolve({
+              itemId: 1,
+              library: 'music',
+              title: 'Cancion',
+              message: 'La ficha se ha guardado. La lista de la biblioteca se mostrará más adelante.',
+            }),
           },
         },
       ],
@@ -39,5 +46,7 @@ describe('ImportPanelComponent', () => {
     expect(text).toContain('La importación de subcarpetas está pendiente de decidir.');
     expect(text).toContain('Copiar');
     expect(text).toContain('Mover');
+    expect(text).toContain('Otra ficha');
+    expect(text).toContain('No lo copia.');
   });
 });

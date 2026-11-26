@@ -10,7 +10,7 @@
 
 mod covers;
 mod journal;
-mod win;
+pub(crate) mod win;
 
 pub mod commands;
 
@@ -26,6 +26,7 @@ use crate::storage::{self, Confirmation, ManagedFolderState};
 use crate::tags::{self, CardDraft};
 
 pub use commands::ImportRuntime;
+pub(crate) use covers::{delete_if_unreferenced, store_named};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -914,6 +915,10 @@ fn temp_relative() -> String {
         .map(|duration| duration.as_nanos())
         .unwrap_or(0);
     format!(".media-center/incoming/{ticks}-{number}.partial")
+}
+
+pub(crate) fn resolve_managed(managed: &Path, relative: &str) -> Result<PathBuf, String> {
+    resolve_inside(managed, relative)
 }
 
 fn resolve_inside(managed: &Path, relative: &str) -> Result<PathBuf, String> {

@@ -24,20 +24,35 @@ pub fn store(
     bytes: &[u8],
     extension: &str,
 ) -> Result<Option<StoredCover>, String> {
+    store_named(db, images, &operation_id.to_string(), bytes, extension)
+}
+
+/// Guarda una copia nueva con un nombre que no es el de una operación de importación.
+pub fn store_named(
+    db: &Database,
+    images: &Path,
+    stem: &str,
+    bytes: &[u8],
+    extension: &str,
+) -> Result<Option<StoredCover>, String> {
     fs::create_dir_all(images)
         .map_err(|error| format!("No se ha podido preparar la carpeta de imágenes: {error}"))?;
     if extension.is_empty()
         || !extension
             .chars()
             .all(|character| character.is_ascii_alphanumeric())
+        || stem.is_empty()
+        || !stem
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '-')
     {
         return Ok(None);
     }
     for suffix in 0..8 {
         let relative = if suffix == 0 {
-            format!("embedded/{operation_id}.{extension}")
+            format!("embedded/{stem}.{extension}")
         } else {
-            format!("embedded/{operation_id}-{suffix}.{extension}")
+            format!("embedded/{stem}-{suffix}.{extension}")
         };
         match place(db, images, &relative, bytes)? {
             Place::Ready(stored) => return Ok(Some(stored)),

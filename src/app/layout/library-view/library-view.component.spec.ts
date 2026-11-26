@@ -14,6 +14,10 @@ class FakeDialog extends FileDialog {
   openFolder(): Promise<string | string[] | null> {
     return Promise.resolve(null);
   }
+
+  openFile(): Promise<string | string[] | null> {
+    return Promise.resolve(null);
+  }
 }
 
 describe('LibraryViewComponent', () => {
@@ -31,6 +35,7 @@ describe('LibraryViewComponent', () => {
             start: () => Promise.resolve(),
             cancel: () => Promise.resolve(),
             listen: () => Promise.resolve(() => undefined),
+            addCard: () => Promise.resolve({ itemId: 1, library: 'music', title: '', message: '' }),
           },
         },
       ],

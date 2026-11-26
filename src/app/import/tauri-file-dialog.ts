@@ -19,4 +19,12 @@ export class TauriFileDialog extends FileDialog {
       directory: true,
     });
   }
+
+  openFile(): Promise<string | string[] | null> {
+    return open({
+      title: 'Elegir un archivo de la biblioteca',
+      multiple: false,
+      directory: false,
+    });
+  }
 }

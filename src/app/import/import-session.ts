@@ -68,6 +68,30 @@ export class ImportSession {
     return this.start('move');
   }
 
+  async addAnother(): Promise<void> {
+    if (this.pending() || this.running()) {
+      return;
+    }
+    this.pending.set(true);
+    this.error.set(null);
+    try {
+      const result = await this.dialog.openFile();
+      const path = typeof result === 'string' ? result : null;
+      if (path === null) {
+        return;
+      }
+      const report = await this.transport.addCard({
+        library: this.library(),
+        path,
+      });
+      this.results.set([{ source: path, state: 'completed', message: report.message }]);
+    } catch (error) {
+      this.error.set(describeError(error));
+    } finally {
+      this.pending.set(false);
+    }
+  }
+
   async cancel(): Promise<void> {
     await this.transport.cancel();
   }

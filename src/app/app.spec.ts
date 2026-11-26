@@ -28,7 +28,11 @@ describe('App', () => {
         { provide: BridgeService, useValue: bridgeStub },
         {
           provide: FileDialog,
-          useValue: { openFiles: () => Promise.resolve(null), openFolder: () => Promise.resolve(null) },
+          useValue: {
+            openFiles: () => Promise.resolve(null),
+            openFolder: () => Promise.resolve(null),
+            openFile: () => Promise.resolve(null),
+          },
         },
         {
           provide: ImportTransport,
@@ -37,6 +41,7 @@ describe('App', () => {
             start: () => Promise.resolve(),
             cancel: () => Promise.resolve(),
             listen: () => Promise.resolve(() => undefined),
+            addCard: () => Promise.resolve({ itemId: 1, library: 'music', title: '', message: '' }),
           },
         },
       ],

@@ -289,7 +289,7 @@ El archivo físico y la ficha no son el mismo registro.
 | Ficha | Biblioteca, textos visibles, favorito, preferencia visual, posición de reanudación de una película e imágenes |
 | Vínculo | Qué ficha usa qué archivo y con qué papel: contenido principal o vídeo asociado |
 
-Una importación confirmada crea una ficha en la biblioteca elegida y un vínculo a su archivo principal. El mismo archivo físico puede tener más fichas, sin duplicar el fichero (DC-21). Ofrecer esa segunda ficha es F3.5.
+Una importación confirmada crea una ficha en la biblioteca elegida y un vínculo a su archivo principal. F3.5, hecha el 2026-11-26, crea otra ficha en otra biblioteca sobre un archivo que ya está en la carpeta administrada y registrado en `stored_files`, sin duplicar el fichero (DC-21). No usa `file_operations.source_path` como identidad. El archivo tiene que existir, estar disponible, no ser un enlace ni un punto de unión, y coincidir con el registro. Si hay duda, no se crea la ficha. Como máximo hay una ficha por biblioteca y archivo. La nueva vuelve a leer las etiquetas fuera de la transacción y guarda su propia portada; no hereda ediciones ni favoritos. Una transacción `IMMEDIATE` vuelve a comprobar el archivo y que esa biblioteca no tenga ya ficha antes de insertar.
 
 Cada ficha conserva sus metadatos personalizados y sus imágenes. Cambiar la portada de una ficha no cambia la de otra ni el archivo multimedia. La duración real del archivo no es un campo editable: la actualizan el archivo y el motor.
 

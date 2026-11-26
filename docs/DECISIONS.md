@@ -104,7 +104,7 @@ Estados: confirmada, pendiente, prevista, descartada.
 - **Fecha:** 2026-11-04
 - **Estado:** confirmada
 - **Decisión:** Los metadatos personalizados y las imágenes pertenecen a cada ficha. El modelo separa la identidad del archivo físico de las fichas y de sus vínculos. Eliminar una ficha no borra un archivo físico que otra ficha utiliza.
-- **Consecuencias:** `stored_files`, `media_items` e `item_files` forman parte del esquema aprobado (DC-18). Crear otra ficha para el mismo archivo está confirmado en DC-21 y se ofrece en F3.5. Aunque una ficha sea la única que usa un archivo, ni DC-07 ni el borrado de la ficha lo eliminan sin autorización.
+- **Consecuencias:** `stored_files`, `media_items` e `item_files` forman parte del esquema aprobado (DC-18). Crear otra ficha para el mismo archivo está confirmado en DC-21 y queda hecho en F3.5. Aunque una ficha sea la única que usa un archivo, ni DC-07 ni el borrado de la ficha lo eliminan sin autorización.
 
 ### DC-14 Copia y movimiento seguros
 
@@ -169,9 +169,9 @@ Estados: confirmada, pendiente, prevista, descartada.
 ### DC-21 Varias fichas para un mismo archivo físico
 
 - **Fecha:** 2026-11-09
-- **Estado:** confirmada. Cierra DP-18. La función se implementa en F3.5
+- **Estado:** confirmada. Cierra DP-18. La función está hecha en F3.5 el 2026-11-26
 - **Decisión:** Un mismo archivo físico puede utilizarse en varias bibliotecas mediante fichas independientes, sin duplicar el archivo. Cada ficha conserva sus metadatos y sus imágenes.
-- **Consecuencias:** La importación confirmada sigue creando una sola ficha (DC-04). F3.5 ofrece la segunda ficha y ya no espera una confirmación funcional. Eliminar una ficha quita sus vínculos y sus apariciones, y no elimina el archivo físico.
+- **Consecuencias:** La importación confirmada sigue creando una sola ficha (DC-04). F3.5 ofrece la segunda ficha solo para un archivo ya administrado y registrado, sin usar la ruta original como identidad. Eliminar una ficha quita sus vínculos y sus apariciones, y no elimina el archivo físico.
 
 ### DC-22 Dónde viven la base, las imágenes y los medios
 
@@ -374,8 +374,8 @@ Estados: confirmada, pendiente, prevista, descartada.
 ### DP-18 Varias fichas para un mismo archivo físico
 
 - **Fecha:** 2026-11-04
-- **Estado:** cerrada el 2026-11-09 en F0.2. La función queda confirmada en DC-21 y se implementa en F3.5. La entrada se conserva aquí con su historial
-- **Bloqueaba:** F3.5. Ya no la bloquea por la decisión; la tarea sigue dependiendo de F3.2
+- **Estado:** cerrada el 2026-11-09 en F0.2. La función queda confirmada en DC-21 y está hecha en F3.5 el 2026-11-26. La entrada se conserva aquí con su historial
+- **Bloqueaba:** F3.5. Ya no la bloquea: la decisión se cerró en F0.2 y la función está hecha
 - **Qué hay que elegir:** Si la persona usuaria puede crear otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada, sin duplicar el fichero.
 - **Consecuencias de dejarla abierta:** La importación confirmada sigue creando una sola ficha. El modelo propuesto ya separa archivo, ficha y vínculo para no impedir la función. Los metadatos y las imágenes de cada ficha son independientes por DC-13.
 - **Resolución:** se permite. La importación confirmada sigue creando una sola ficha. Eliminar una ficha no elimina el archivo físico.
@@ -406,7 +406,7 @@ Estas lecturas mantienen los requisitos confirmados sin cerrar las decisiones pe
 | Una sola reproducción y, a la vez, un vídeo asociado | El vídeo asociado no es otra reproducción. Es la imagen de la canción y entra en silencio |
 | No modificar el archivo y, a la vez, poder escribir etiquetas | La edición de la ficha y la extracción de la portada no tocan el archivo. La escritura de etiquetas sería una acción distinta, todavía por detallar |
 | Carpeta administrada y detección de cambios externos | Copiar o mover deja el archivo bajo la carpeta administrada. La persona u otro programa pueden renombrarlo, moverlo o borrarlo después. Referenciar una ruta exterior está permitido (DC-19) y se implementa en F9.3 |
-| Varias bibliotecas para un mismo archivo y una sola ficha al importar | DC-13 separa el archivo de las fichas. DC-04 crea una ficha en la importación. DC-21 permite otra ficha sin copiar el archivo; ofrecerla es F3.5 |
+| Varias bibliotecas para un mismo archivo y una sola ficha al importar | DC-13 separa el archivo de las fichas. DC-04 crea una ficha en la importación. DC-21 permite otra ficha sin copiar el archivo; F3.5 la ofrece sobre un archivo ya administrado |
 | Portada incrustada e imagen personalizada | DC-12 guarda las dos. La personalizada es la que se muestra cuando está seleccionada. La extraída permanece |
 | Movimiento directo y no borrar el original con incertidumbre | El movimiento directo en el mismo volumen es un renombrado recuperable porque el diario existe antes. Entre volúmenes, el original solo se elimina tras confirmar el alta y comprobar que el contenido del destino coincide con el del origen. El tamaño y la fecha no bastan. En `needs_review`, o si la comparación no puede completarse, no hay borrado automático |
 | Borrar la ficha y conservar el archivo | La ficha arrastra sus vínculos, sus apariciones y sus filas de imagen. El archivo físico no se borra. Si después falla el borrado de una imagen gestionada, la ficha confirmada no se deshace y no se borran otros archivos |

@@ -199,14 +199,14 @@ fn run_job(app: AppHandle, managed: PathBuf, app_data: PathBuf, request: StartRe
     );
 }
 
-fn storage_file(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn storage_file(app: &AppHandle) -> Result<PathBuf, String> {
     let local = app.path().app_local_data_dir().map_err(|error| {
         format!("No se ha podido resolver la carpeta de la aplicación: {error}")
     })?;
     Ok(storage::InternalPaths::from_app_local_data(local).storage_file)
 }
 
-fn forbidden_roots(app: &AppHandle) -> Vec<PathBuf> {
+pub(crate) fn forbidden_roots(app: &AppHandle) -> Vec<PathBuf> {
     let Ok(local) = app.path().app_local_data_dir() else {
         return Vec::new();
     };

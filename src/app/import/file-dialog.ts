@@ -2,4 +2,5 @@
 export abstract class FileDialog {
   abstract openFiles(): Promise<string | string[] | null>;
   abstract openFolder(): Promise<string | string[] | null>;
+  abstract openFile(): Promise<string | string[] | null>;
 }

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { FileDialog } from './file-dialog';
 import { ImportSession } from './import-session';
-import { ImportProgress, ImportRequest, ImportTransport } from './import-transport';
+import { AddCardReport, AddCardRequest, ImportProgress, ImportRequest, ImportTransport } from './import-transport';
 
 class FakeDialog extends FileDialog {
   filesResult: string | string[] | null = null;
@@ -9,6 +9,8 @@ class FakeDialog extends FileDialog {
   fail: unknown = null;
   fileCalls = 0;
   folderCalls = 0;
+  oneResult: string | string[] | null = null;
+  oneCalls = 0;
 
   openFiles(): Promise<string | string[] | null> {
     this.fileCalls += 1;
@@ -25,10 +27,19 @@ class FakeDialog extends FileDialog {
     }
     return Promise.resolve(this.folderResult);
   }
+
+  openFile(): Promise<string | string[] | null> {
+    this.oneCalls += 1;
+    if (this.fail) {
+      return Promise.reject(this.fail);
+    }
+    return Promise.resolve(this.oneResult);
+  }
 }
 
 class FakeTransport extends ImportTransport {
   request: ImportRequest | null = null;
+  cardRequest: AddCardRequest | null = null;
   cancelCalls = 0;
   startError: unknown = null;
   private handler: ((progress: ImportProgress) => void) | null = null;
@@ -51,6 +62,19 @@ class FakeTransport extends ImportTransport {
   cancel() {
     this.cancelCalls += 1;
     return Promise.resolve();
+  }
+
+  addCard(request: AddCardRequest): Promise<AddCardReport> {
+    this.cardRequest = request;
+    if (this.startError) {
+      return Promise.reject(this.startError);
+    }
+    return Promise.resolve({
+      itemId: 2,
+      library: request.library,
+      title: 'Cancion',
+      message: 'La ficha se ha guardado. La lista de la biblioteca se mostrará más adelante.',
+    });
   }
 
   listen(handler: (progress: ImportProgress) => void) {
@@ -186,6 +210,21 @@ describe('ImportSession', () => {
     await Promise.resolve();
     expect(transport.folderReads).toBe(before + 1);
     expect(session.selection()).toBeNull();
+  });
+
+  it('adds another card from one managed file and does not start an import', async () => {
+    session.show('music');
+    session.chooseLibrary('video');
+    dialog.oneResult = 'C:\\Biblioteca\\concierto.mp4';
+    await session.addAnother();
+    expect(dialog.oneCalls).toBe(1);
+    expect(transport.request).toBeNull();
+    expect(transport.cardRequest).toEqual({
+      library: 'video',
+      path: 'C:\\Biblioteca\\concierto.mp4',
+    });
+    expect(session.results()[0].state).toBe('completed');
+    expect(session.pending()).toBe(false);
   });
 
   it('asks to cancel and does not request a delete', async () => {

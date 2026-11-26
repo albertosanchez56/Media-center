@@ -193,16 +193,16 @@ MP3, FLAC y M4A/MP4 se leen. Si la etiqueta trae título, artista, álbum, géne
 
 - **Estado:** hecha el 2026-11-11
 - **Depende de:** F3.2
-- **Descripción:** El contenedor no decide la biblioteca. Tres MP4 independientes, cada uno con una pista de vídeo y otra de audio, se guardan como música, vídeo o película según la elección hecha al importar. Cada importación crea una ficha, conserva las etiquetas y la portada, y no reutiliza el archivo físico de otra ficha. Un MP4 sin pista de audio también se importa: lofty 0.25.5 no lee sus etiquetas porque exige una pista de audio, así que la ficha queda provisional y conserva la biblioteca elegida. La pieza de prueba llamada `write_mp4` sigue siendo un M4A solo de audio; no se usa como prueba de vídeo. Reutilizar un mismo archivo en varias bibliotecas sigue en F3.5. La lista visual sigue en F4.1.
+- **Descripción:** El contenedor no decide la biblioteca. Tres MP4 independientes, cada uno con una pista de vídeo y otra de audio, se guardan como música, vídeo o película según la elección hecha al importar. Cada importación crea una ficha, conserva las etiquetas y la portada, y no reutiliza el archivo físico de otra ficha. Un MP4 sin pista de audio también se importa: lofty 0.25.5 no lee sus etiquetas porque exige una pista de audio, así que la ficha queda provisional y conserva la biblioteca elegida. La pieza de prueba llamada `write_mp4` sigue siendo un M4A solo de audio; no se usa como prueba de vídeo. Reutilizar un mismo archivo en varias bibliotecas quedó después en F3.5. La lista visual sigue en F4.1.
 - **Criterios de aceptación:**
   - El mismo tipo de archivo MP4 puede guardarse como música, como vídeo o como película según la elección hecha al importar.
   - La importación crea una ficha y aparece en la biblioteca elegida.
 
 ### F3.5 Segunda ficha sobre el mismo archivo físico
 
-- **Estado:** bloqueada
+- **Estado:** hecha el 2026-11-26
 - **Depende de:** F3.2. La función está confirmada en DC-21
-- **Descripción:** Crear otra ficha en otra biblioteca reutilizando el archivo físico ya administrado, sin duplicar el fichero.
+- **Descripción:** Crear otra ficha en otra biblioteca reutilizando el archivo físico ya administrado, sin duplicar el fichero. La acción solo admite un archivo que ya está dentro de la carpeta administrada y registrado en `stored_files`. No usa `file_operations.source_path` como identidad, porque el original pudo cambiar después de la importación. El archivo tiene que existir en esa ubicación, corresponder al registro, estar disponible, no ser un enlace ni un punto de unión, y coincidir en tamaño y fecha. Si el registro tiene identificador de archivo o huella, también tienen que coincidir. Si hay duda, la operación se rechaza y no se tocan archivos ni fichas. Como máximo hay una ficha por biblioteca y archivo. La ficha nueva vuelve a leer las etiquetas y guarda su propia portada; no hereda el título editado, el favorito ni las imágenes de la otra. Esa lectura ocurre fuera de la transacción. Después, una transacción `IMMEDIATE` vuelve a comprobar el archivo y que esa biblioteca no tenga ya ficha, e inserta `media_items`, `item_files` y `media_images`. Si el alta falla, no queda una ficha incompleta y solo se limpia la imagen nueva que haya quedado sin referencias. Eliminar una ficha no borra el archivo multimedia. No hay botón de borrado: el comando existe para las pruebas y para F4.1. La importación ordinaria sigue creando una sola ficha. La lista visual sigue en F4.1.
 - **Criterios de aceptación:**
   - La segunda ficha tiene sus propios metadatos y sus propias imágenes, y el fichero no se duplica.
   - Eliminar una de las dos fichas deja el archivo disponible para la otra.
@@ -632,7 +632,7 @@ Podrán entrar en una hoja de ruta posterior cuando se decida abordarlas.
 
 1. La documentación de planificación queda en F0.1, F0.2, F0.3 y F0.4. El esquema inicial está aprobado y la migración 1 ya está creada.
 2. La fase 1 está hecha: ventana, puente, armazón e integración de libmpv dentro del proceso (DC-17).
-3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3 y F3.4 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. La segunda ficha sigue en F3.5 y la lista de la biblioteca en F4.1. La escritura de etiquetas sigue en DP-11.
+3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. La lista de la biblioteca sigue en F4.1. La escritura de etiquetas sigue en DP-11.
 4. Importar, consultar, editar y crear playlists (fases 3 a 6).
 5. Completar la reproducción y el vídeo asociado (fases 7 y 8) con la integración ya elegida.
 6. Añadir la reconciliación de archivos y las descargas por lotes (fases 9 y 10).
