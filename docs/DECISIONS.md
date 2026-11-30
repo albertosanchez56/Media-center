@@ -1,7 +1,7 @@
 # Media Center — Decisiones
 
 Estado del documento: registro vivo. El esquema inicial quedó aprobado el 2026-11-09.  
-Última actualización: 2026-11-11.
+Última actualización: 2026-11-30.
 
 Una decisión confirmada se respeta al implementar. Una decisión pendiente no se da por cerrada dentro del código ni de otros documentos. Si dos documentos discrepan, se anota aquí antes de implementar.
 
@@ -323,14 +323,14 @@ Estados: confirmada, pendiente, prevista, descartada.
 ### DP-12 Campos de búsqueda, filtros, repetición y cola
 
 - **Fecha:** 2026-11-04
-- **Estado:** pendiente
-- **Bloquea:** el detalle de F4.2, F4.3 y F7.5
+- **Estado:** pendiente en filtros, repetición y cola. La búsqueda de F4.2 ya eligió sus campos el 2026-11-30
+- **Bloquea:** el detalle de F4.3 y F7.5. F4.2 ya no está bloqueada
 - **Qué hay que elegir:**
-  - Campos que cubre el buscador.
   - Filtros además de la biblioteca y el favorito.
   - Modos de repetición: elemento, cola, ninguno u otros.
   - Si la cola y el modo aleatorio se guardan al cerrar la aplicación.
-- **Consecuencias de dejarla abierta:** Se pueden listar bibliotecas y favoritos. El buscador y los modos de repetición esperan el detalle.
+- **Anotación de F4.2:** el buscador de esta fase busca solo en la biblioteca activa, por una subcadena del título, del artista o del álbum. El texto se recorta. Vacío, o solo espacios, devuelve el listado completo. Más de 200 caracteres no consulta. El predicado es `LIKE` parametrizado con `ESCAPE '\'`; `%`, `_` y `\` se tratan como texto. `LIKE` pliega mayúsculas ASCII y no pliega tildes ni la mayúscula de una letra acentuada: `canción` encuentra el título `Canción`, y `CANCIÓN` no lo encuentra; `éxito` no encuentra `Éxito`. No se añadió ICU, FTS5 ni una migración. Más adelante se quiere estudiar una búsqueda que ignore diferencias de tildes y de mayúsculas Unicode. Las alternativas se estudiarán entonces; esta nota no elige una migración. Género, descripción, año, ruta y nombre de archivo quedan fuera de esta búsqueda. No hay búsqueda global.
+- **Consecuencias de dejarla abierta:** Se pueden listar y buscar bibliotecas. Los filtros, los modos de repetición y la persistencia de la cola esperan el detalle.
 
 ### DP-13 Reanudación fuera de las películas
 

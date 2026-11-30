@@ -34,9 +34,12 @@ export class LibraryViewComponent {
   private sentinelVisible = false;
   private wasLoading = false;
   private seenLibrary: LibraryId | null = null;
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly catalog = inject(LibraryCatalog);
   protected readonly view = signal<'grid' | 'list'>('grid');
+  protected readonly query = signal('');
+  private readonly committed = signal('');
   protected readonly failedCovers = signal<ReadonlySet<number>>(new Set());
 
   readonly library = input.required<Library>();
@@ -45,12 +48,24 @@ export class LibraryViewComponent {
     effect(() => {
       const library = this.library().id;
       const revision = this.session.libraryRevision();
-      if (this.seenLibrary !== library) {
+      const typed = this.committed();
+      const libraryChanged = this.seenLibrary !== library;
+      if (libraryChanged) {
         this.seenLibrary = library;
-        this.failedCovers.set(new Set());
-        this.sentinelVisible = false;
+        untracked(() => {
+          this.failedCovers.set(new Set());
+          this.sentinelVisible = false;
+          this.query.set('');
+          if (this.searchTimer !== null) {
+            clearTimeout(this.searchTimer);
+            this.searchTimer = null;
+          }
+          if (typed !== '') {
+            this.committed.set('');
+          }
+        });
       }
-      untracked(() => this.catalog.show(library, revision));
+      untracked(() => this.catalog.show(library, revision, libraryChanged ? '' : typed));
     });
 
     effect(() => {
@@ -68,7 +83,28 @@ export class LibraryViewComponent {
       }
     });
 
-    this.destroyRef.onDestroy(() => this.observer?.disconnect());
+    this.destroyRef.onDestroy(() => {
+      this.observer?.disconnect();
+      if (this.searchTimer !== null) {
+        clearTimeout(this.searchTimer);
+      }
+    });
+  }
+
+  protected searchValue(event: Event): string {
+    const target = event.target;
+    return target instanceof HTMLInputElement ? target.value : '';
+  }
+
+  protected onSearch(value: string): void {
+    this.query.set(value);
+    if (this.searchTimer !== null) {
+      clearTimeout(this.searchTimer);
+    }
+    this.searchTimer = setTimeout(() => {
+      this.searchTimer = null;
+      this.committed.set(value);
+    }, 300);
   }
 
   protected openImport(): void {

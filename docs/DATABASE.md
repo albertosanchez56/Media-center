@@ -1,7 +1,7 @@
 # Media Center — Esquema inicial de datos
 
 Estado del documento: esquema inicial aprobado el 2026-11-09 (DC-18).  
-Última actualización: 2026-11-26.
+Última actualización: 2026-11-30.
 
 Este documento es el esquema de la primera migración. Las rutas están decididas en DC-22. La migración 1 está en `src-tauri/migrations/0001_initial.sql` y crea estas tablas al arrancar. No se modifica una migración ya aplicada. Categorías y colecciones llegan después, en tablas nuevas (DC-16).
 
@@ -36,7 +36,7 @@ No entran en la primera migración, y siguen pendientes de sus propias decisione
 - Categorías personalizadas (DP-02).
 - Colecciones (DP-03).
 - Letras, estadísticas, identificadores de MusicBrainz o TMDB.
-- Cola de reproducción persistida y búsqueda FTS5 (DP-12).
+- Cola de reproducción persistida y búsqueda FTS5 (DP-12). F4.2 no añade FTS5: filtra con `LIKE` sobre título, artista y álbum. Una búsqueda posterior que ignore tildes y mayúsculas Unicode se estudiará con las alternativas disponibles; esta nota no elige una migración.
 - La organización interna de la carpeta administrada, salvo el directorio reservado `.media-center\incoming` para los temporales recuperables (DC-22).
 - Una columna de número de pista. Cabrá después con `ADD COLUMN`.
 
@@ -350,6 +350,8 @@ Cada cambio posterior es una migración nueva, con su número en `schema_migrati
 ## Ejemplo de lectura
 
 F4.1 no usa este recorrido completo. Su listado lee la ficha y la ruta relativa de la imagen seleccionada. No une el archivo físico, no muestra la ruta y no marca el archivo ausente: esa señal queda en F4.4. El orden del listado es el título con `COLLATE NOCASE` y después el `id`. La migración 1 no cambia.
+
+F4.2 usa la misma lectura y añade un `LIKE` parametrizado, con `ESCAPE '\'`, sobre `title`, `artist` y `album`. El patrón lleva `%` al principio y al final, y escapa `\`, `%` y `_`. `LIKE` no usa `COLLATE NOCASE`: pliega mayúsculas ASCII y no pliega tildes ni la mayúscula de una letra acentuada. Un índice de árbol no acelera `LIKE '%texto%'`. La migración 1 sigue igual.
 
 Para pintar el detalle o la reproducción de una canción, cuando esas pantallas existan, la aplicación:
 

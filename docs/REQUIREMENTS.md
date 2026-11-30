@@ -1,7 +1,7 @@
 # Media Center — Requisitos
 
 Estado del documento: planificación inicial, con el esquema de datos aprobado.  
-Última actualización: 2026-11-09.
+Última actualización: 2026-11-30.
 
 Los términos de producto están definidos en [PROJECT.md](PROJECT.md). Cada requisito lleva uno de estos estados:
 
@@ -22,7 +22,7 @@ El esquema de [DATABASE.md](DATABASE.md) que da forma a estos requisitos está a
 | B-02 | Al importar, la persona usuaria elige la biblioteca de destino | Confirmado |
 | B-03 | Un archivo MP4 puede clasificarse como música, vídeo o película | Confirmado |
 | B-04 | Cada biblioteca puede verse en lista y en cuadrícula | Confirmado |
-| B-05 | Se puede buscar dentro de la biblioteca | Confirmado |
+| B-05 | Se puede buscar dentro de la biblioteca | Confirmado. Hecho en F4.2: título, artista y álbum de la biblioteca activa |
 | B-06 | Se puede filtrar el contenido | Confirmado. Los campos concretos del filtro están pendientes |
 | B-07 | Cada ficha puede marcarse como favorita | Confirmado |
 | B-08 | Se pueden crear playlists | Confirmado |
@@ -32,7 +32,7 @@ El esquema de [DATABASE.md](DATABASE.md) que da forma a estos requisitos está a
 
 ### Detalles pendientes de biblioteca
 
-- Qué campos cubren la búsqueda: título, artista, álbum, género, nombre de archivo u otros.
+- F4.2 busca una subcadena del título, del artista o del álbum en la biblioteca activa. Género, descripción, año, ruta y nombre de archivo quedan fuera. Más adelante se quiere una búsqueda que ignore diferencias de tildes y de mayúsculas Unicode; las alternativas se estudiarán entonces.
 - Qué filtros existen además de la biblioteca y el favorito.
 - Si una colección es una saga, una agrupación sin orden de reproducción u otra cosa.
 - Si una ficha puede tener varias categorías, si las categorías son jerárquicas y si dependen de la biblioteca.

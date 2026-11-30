@@ -10,25 +10,35 @@ export class LibraryCatalog {
   private flight: string | null = null;
   private libraryId: LibraryId | null = null;
   private revision = -1;
+  private query = '';
   private hasMore = false;
 
   readonly cards = signal<LibraryCard[]>([]);
   readonly loading = signal(false);
+  readonly updating = signal(false);
+  readonly hasQuery = signal(false);
   readonly error = signal<string | null>(null);
 
-  show(library: LibraryId, revision: number): void {
-    if (this.libraryId === library && this.revision === revision) {
+  show(library: LibraryId, revision: number, query = ''): void {
+    const normalized = query.trim();
+    if (this.libraryId === library && this.revision === revision && this.query === normalized) {
       return;
     }
+    const sameLibrary = this.libraryId === library;
+    const queryChanged = this.query !== normalized;
+    const revisionChanged = this.revision !== revision;
     this.libraryId = library;
     this.revision = revision;
+    this.query = normalized;
     this.generation += 1;
     this.flight = null;
     this.hasMore = false;
     this.cards.set([]);
     this.error.set(null);
+    this.hasQuery.set(normalized !== '');
+    this.updating.set(sameLibrary && (queryChanged || (revisionChanged && normalized !== '')));
     this.loading.set(true);
-    void this.request(this.generation, library, null, false);
+    void this.request(this.generation, library, normalized, null, false);
   }
 
   continue(): void {
@@ -37,7 +47,7 @@ export class LibraryCatalog {
     if (library === null || !this.hasMore || this.loading() || this.error() !== null || last === undefined) {
       return;
     }
-    void this.request(this.generation, library, { title: last.title, id: last.id }, true);
+    void this.request(this.generation, library, this.query, { title: last.title, id: last.id }, true);
   }
 
   retry(): void {
@@ -51,6 +61,7 @@ export class LibraryCatalog {
     void this.request(
       this.generation,
       library,
+      this.query,
       last === undefined ? null : { title: last.title, id: last.id },
       last !== undefined,
     );
@@ -59,17 +70,18 @@ export class LibraryCatalog {
   private async request(
     generation: number,
     library: LibraryId,
+    query: string,
     cursor: LibraryCursor | null,
     append: boolean,
   ): Promise<void> {
-    const key = `${generation}:${cursor === null ? 'first' : `${cursor.id}\u0000${cursor.title}`}`;
+    const key = `${generation}:${query}:${cursor === null ? 'first' : `${cursor.id}\u0000${cursor.title}`}`;
     if (this.flight === key) {
       return;
     }
     this.flight = key;
     this.loading.set(true);
     try {
-      const page = await this.transport.list({ library, cursor });
+      const page = await this.transport.list({ library, query, cursor });
       if (generation !== this.generation) {
         return;
       }
@@ -88,6 +100,7 @@ export class LibraryCatalog {
       }
       if (generation === this.generation) {
         this.loading.set(false);
+        this.updating.set(false);
       }
     }
   }

@@ -4,6 +4,15 @@
     <p class="eyebrow">Biblioteca</p>
     <h1>{{ library().name }}</h1>
   </div>
+  <label class="search">
+    <input
+      type="search"
+      aria-label="Buscar en esta biblioteca"
+      placeholder="Buscar en esta biblioteca"
+      [value]="query()"
+      (input)="onSearch(searchValue($event))"
+    />
+  </label>
   <div class="view-actions">
     <div class="view-switch" role="group" aria-label="Presentación">
       <button type="button" [attr.aria-pressed]="view() === 'grid'" (click)="view.set('grid')">Cuadrícula</button>
@@ -16,13 +25,21 @@
 <app-import-panel />
 
 <div class="library-content" [class.is-placeholder]="catalog.cards().length === 0">
-  @if (catalog.loading() && catalog.cards().length === 0) {
+  @if (catalog.loading() && catalog.cards().length === 0 && catalog.updating()) {
+    <p class="status is-quiet" role="status">Actualizando los resultados…</p>
+  } @else if (catalog.loading() && catalog.cards().length === 0) {
     <p class="status" role="status">Cargando la biblioteca…</p>
   } @else if (catalog.error() && catalog.cards().length === 0) {
     <div class="status">
       <p role="alert">{{ catalog.error() }}</p>
       <button type="button" (click)="retry()">Reintentar</button>
     </div>
+  } @else if (catalog.cards().length === 0 && catalog.hasQuery()) {
+    <app-empty-state
+      [icon]="library().icon"
+      heading="Ninguna ficha coincide"
+      text="Prueba con otras palabras."
+    />
   } @else if (catalog.cards().length === 0) {
     <app-empty-state
       [icon]="library().icon"

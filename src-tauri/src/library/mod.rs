@@ -40,32 +40,51 @@ pub struct LibraryPage {
     pub has_more: bool,
 }
 
+const MAX_QUERY_CHARS: usize = 200;
+
 pub fn list_library(
     db: &Database,
     library: &str,
+    query: &str,
     cursor: Option<LibraryCursor>,
 ) -> Result<LibraryPage, String> {
     if !matches!(library, "music" | "video" | "movie") {
         return Err("La biblioteca no es válida.".into());
     }
-    db.with_connection(|connection| query_page(connection, library, cursor.as_ref()))
+    let query = query.trim();
+    if query.chars().count() > MAX_QUERY_CHARS {
+        return Err("La búsqueda es demasiado larga.".into());
+    }
+    db.with_connection(|connection| query_page(connection, library, query, cursor.as_ref()))
         .map_err(|error| error.to_string())
 }
 
 fn query_page(
     connection: &rusqlite::Connection,
     library: &str,
+    query: &str,
     cursor: Option<&LibraryCursor>,
 ) -> Result<LibraryPage, rusqlite::Error> {
-    let sql = page_sql(cursor.is_some());
+    let pattern = (!query.is_empty()).then(|| like_pattern(query));
+    let sql = page_sql(cursor.is_some(), pattern.is_some());
     let mut statement = connection.prepare(&sql)?;
-    let mut rows = match cursor {
-        None => statement.query(rusqlite::params![page_limit(), library])?,
-        Some(cursor) => statement.query(rusqlite::params![
+    let mut rows = match (cursor, pattern.as_deref()) {
+        (None, None) => statement.query(rusqlite::params![page_limit(), library])?,
+        (Some(cursor), None) => statement.query(rusqlite::params![
             page_limit(),
             library,
             cursor.title,
             cursor.id
+        ])?,
+        (None, Some(pattern)) => {
+            statement.query(rusqlite::params![page_limit(), library, pattern])?
+        }
+        (Some(cursor), Some(pattern)) => statement.query(rusqlite::params![
+            page_limit(),
+            library,
+            cursor.title,
+            cursor.id,
+            pattern
         ])?,
     };
     let mut items = Vec::new();
@@ -90,12 +109,36 @@ fn page_limit() -> i64 {
     (PAGE_SIZE + 1) as i64
 }
 
+/// `%`, `_` y `\` se buscan como texto. El comodín va en los extremos.
+fn like_pattern(query: &str) -> String {
+    let mut escaped = String::with_capacity(query.len());
+    for character in query.chars() {
+        if matches!(character, '\\' | '%' | '_') {
+            escaped.push('\\');
+        }
+        escaped.push(character);
+    }
+    format!("%{escaped}%")
+}
+
 /// La colación del cursor es la misma que la de `ORDER BY`.
-fn page_sql(with_cursor: bool) -> String {
+/// `LIKE` no usa esa colación: ignora mayúsculas ASCII y no pliega tildes
+/// ni la mayúscula de una letra acentuada.
+fn page_sql(with_cursor: bool, with_query: bool) -> String {
     let cursor = if with_cursor {
         "AND (item.title > ?3 COLLATE NOCASE OR (item.title = ?3 COLLATE NOCASE AND item.id > ?4))"
     } else {
         ""
+    };
+    let query_slot = if with_cursor { 5 } else { 3 };
+    let query = if with_query {
+        format!(
+            "AND (item.title LIKE ?{query_slot} ESCAPE '\\'
+              OR item.artist LIKE ?{query_slot} ESCAPE '\\'
+              OR item.album LIKE ?{query_slot} ESCAPE '\\')"
+        )
+    } else {
+        String::new()
     };
     format!(
         "SELECT item.id, item.title, item.artist, item.album, item.duration_ms,
@@ -105,6 +148,7 @@ fn page_sql(with_cursor: bool) -> String {
            ON cover.media_item_id = item.id AND cover.selected = 1
          WHERE item.library = ?2
          {cursor}
+         {query}
          ORDER BY item.title COLLATE NOCASE, item.id
          LIMIT ?1"
     )
@@ -190,7 +234,7 @@ mod tests {
         let mut collected = Vec::new();
         let mut guards = 0;
         loop {
-            let page = list_library(db, library, cursor.clone()).unwrap();
+            let page = list_library(db, library, "", cursor.clone()).unwrap();
             if page.has_more {
                 assert_eq!(page.items.len(), PAGE_SIZE);
             } else {
@@ -258,13 +302,13 @@ mod tests {
             expected
         );
 
-        let first = list_library(&db, "music", None).unwrap();
+        let first = list_library(&db, "music", "", None).unwrap();
         assert!(first.has_more);
         let boundary = LibraryCursor {
             title: first.items[47].title.clone(),
             id: first.items[47].id,
         };
-        let second = list_library(&db, "music", Some(boundary)).unwrap();
+        let second = list_library(&db, "music", "", Some(boundary)).unwrap();
         assert_ne!(second.items[0].id, first.items[0].id);
         assert!(
             !second
@@ -286,14 +330,14 @@ mod tests {
             Ok(())
         })
         .unwrap();
-        let first = list_library(&db, "music", None).unwrap();
+        let first = list_library(&db, "music", "", None).unwrap();
         assert_eq!(first.items.len(), PAGE_SIZE);
         assert!(first.items.iter().all(|card| card.title.is_empty()));
         let cursor = LibraryCursor {
             title: String::new(),
             id: first.items.last().unwrap().id,
         };
-        let second = list_library(&db, "music", Some(cursor)).unwrap();
+        let second = list_library(&db, "music", "", Some(cursor)).unwrap();
         assert_eq!(second.items.len(), 2);
         assert!(!second.has_more);
         assert!(
@@ -355,9 +399,9 @@ mod tests {
         })
         .unwrap();
 
-        let music = list_library(&db, "music", None).unwrap();
-        let video = list_library(&db, "video", None).unwrap();
-        let movie = list_library(&db, "movie", None).unwrap();
+        let music = list_library(&db, "music", "", None).unwrap();
+        let video = list_library(&db, "video", "", None).unwrap();
+        let movie = list_library(&db, "movie", "", None).unwrap();
         assert_eq!(music.items.len(), 1);
         assert_eq!(video.items.len(), 1);
         assert_eq!(movie.items.len(), 1);
@@ -372,6 +416,167 @@ mod tests {
         assert_eq!(video.items[0].cover.as_deref(), Some("embedded/video.jpg"));
         assert!(movie.items[0].title.is_empty());
         assert!(movie.items[0].cover.is_none());
-        assert!(list_library(&db, "otra", None).is_err());
+        assert!(list_library(&db, "otra", "", None).is_err());
+    }
+
+    fn search_pages(db: &Database, library: &str, query: &str) -> Vec<LibraryCard> {
+        let mut cursor = None;
+        let mut collected = Vec::new();
+        let mut guards = 0;
+        loop {
+            let page = list_library(db, library, query, cursor.clone()).unwrap();
+            if page.has_more {
+                assert_eq!(page.items.len(), PAGE_SIZE);
+            } else {
+                assert!(page.items.len() <= PAGE_SIZE);
+            }
+            let last = page.items.last().cloned();
+            collected.extend(page.items);
+            guards += 1;
+            assert!(guards < 20, "la paginación no termina");
+            if !page.has_more {
+                break;
+            }
+            let last = last.unwrap();
+            cursor = Some(LibraryCursor {
+                title: last.title,
+                id: last.id,
+            });
+        }
+        collected
+    }
+
+    #[test]
+    fn search_matches_title_artist_or_album_inside_one_library() {
+        let scratch = Scratch::new();
+        let db = database(&scratch);
+        db.with_connection(|connection| {
+            insert_card(connection, "music", "Cancion", "Nadie", "Nada", None);
+            insert_card(connection, "music", "Otro", "Camila", "Nada", None);
+            insert_card(connection, "music", "Otro", "Nadie", "Coleccion", None);
+            insert_card(connection, "music", "Canción", "Nadie", "Nada", None);
+            insert_card(connection, "music", "Éxito", "Nadie", "Nada", None);
+            let genre = insert_card(connection, "music", "Ajeno", "Nadie", "Nada", None);
+            connection
+                .execute(
+                    "UPDATE media_items SET genre = 'Jazz' WHERE id = ?1",
+                    [genre],
+                )
+                .unwrap();
+            insert_card(connection, "video", "Cancion", "Camila", "Coleccion", None);
+            Ok(())
+        })
+        .unwrap();
+
+        let titles = |query: &str| {
+            search_pages(&db, "music", query)
+                .into_iter()
+                .map(|card| card.title)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            titles("anc"),
+            vec!["Cancion".to_string(), "Canción".to_string()]
+        );
+        assert_eq!(titles("CANCION"), vec!["Cancion".to_string()]);
+        assert_eq!(titles("cam"), vec!["Otro".to_string()]);
+        assert_eq!(titles("cole"), vec!["Otro".to_string()]);
+        assert_eq!(titles("canción"), vec!["Canción".to_string()]);
+        assert!(
+            titles("CANCIÓN").is_empty(),
+            "LIKE no pliega la mayúscula de una letra con tilde"
+        );
+        assert_eq!(titles("cancion"), vec!["Cancion".to_string()]);
+        assert!(
+            titles("éxito").is_empty(),
+            "LIKE no pliega la mayúscula Unicode"
+        );
+        assert!(titles("Jazz").is_empty());
+        assert!(titles("   ").is_empty() || titles("   ").len() > 1);
+        assert_eq!(titles("   ").len(), titles("").len());
+        assert!(titles("").len() > titles("anc").len());
+        assert!(list_library(&db, "music", &"a".repeat(201), None).is_err());
+    }
+
+    #[test]
+    fn search_treats_wildcards_quotes_and_repeated_titles_literally() {
+        let scratch = Scratch::new();
+        let db = database(&scratch);
+        let mut expected = Vec::new();
+        db.with_connection(|connection| {
+            insert_card(connection, "music", "100%", "Nadie", "Nada", None);
+            insert_card(connection, "music", "a_b", "Nadie", "Nada", None);
+            insert_card(connection, "music", "axb", "Nadie", "Nada", None);
+            insert_card(connection, "music", "a\\b", "O'Brien", "Nada", None);
+            insert_card(connection, "music", "Suelto", "Nadie", "Nada", None);
+            for index in 0..110 {
+                let title = if index < 40 {
+                    "Repetido".to_string()
+                } else {
+                    format!("Tema {index:03}")
+                };
+                let id = insert_card(connection, "music", &title, "Nadie", "Buscado", Some(1000));
+                expected.push((id, title));
+            }
+            insert_card(connection, "video", "Repetido", "Nadie", "Buscado", None);
+            Ok(())
+        })
+        .unwrap();
+        let before: i64 = db
+            .with_connection(|connection| {
+                connection.query_row("SELECT COUNT(*) FROM media_items", [], |row| row.get(0))
+            })
+            .unwrap();
+        let injected = list_library(&db, "music", "%' OR title LIKE '%", None).unwrap();
+        let after: i64 = db
+            .with_connection(|connection| {
+                connection.query_row("SELECT COUNT(*) FROM media_items", [], |row| row.get(0))
+            })
+            .unwrap();
+        assert!(injected.items.is_empty());
+        assert_eq!(before, after);
+
+        let titles = |query: &str| {
+            search_pages(&db, "music", query)
+                .into_iter()
+                .map(|card| card.title)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(titles("%"), vec!["100%".to_string()]);
+        assert_eq!(titles("_"), vec!["a_b".to_string()]);
+        assert_eq!(titles("\\"), vec!["a\\b".to_string()]);
+        assert_eq!(titles("O'Brien"), vec!["a\\b".to_string()]);
+
+        expected.sort_by(|left, right| {
+            left.1
+                .to_ascii_lowercase()
+                .cmp(&right.1.to_ascii_lowercase())
+                .then(left.0.cmp(&right.0))
+        });
+        let collected = search_pages(&db, "music", "Buscado");
+        assert!(collected.len() > 100);
+        assert_eq!(collected.len(), expected.len());
+        let ids: Vec<i64> = collected.iter().map(|card| card.id).collect();
+        assert_eq!(
+            ids.iter().collect::<std::collections::BTreeSet<_>>().len(),
+            ids.len()
+        );
+        assert_eq!(
+            collected
+                .iter()
+                .map(|card| (card.id, card.title.clone()))
+                .collect::<Vec<_>>(),
+            expected
+        );
+        let first = list_library(&db, "music", "Buscado", None).unwrap();
+        assert!(first.has_more);
+        let cursor = LibraryCursor {
+            title: first.items.last().unwrap().title.clone(),
+            id: first.items.last().unwrap().id,
+        };
+        let second = list_library(&db, "music", "Buscado", Some(cursor)).unwrap();
+        assert!(!second.items.iter().any(|card| {
+            first.items.iter().any(|shown| shown.id == card.id)
+        }));
     }
 }

@@ -11,11 +11,18 @@ use super::{LibraryCursor, LibraryPage, list_library};
 #[serde(rename_all = "camelCase")]
 pub struct LibraryListRequest {
     pub library: String,
+    #[serde(default)]
+    pub query: String,
     pub cursor: Option<LibraryCursor>,
 }
 
 #[tauri::command]
 pub fn library_list(app: AppHandle, request: LibraryListRequest) -> Result<LibraryPage, String> {
     let database = app.state::<Database>();
-    list_library(database.inner(), &request.library, request.cursor)
+    list_library(
+        database.inner(),
+        &request.library,
+        &request.query,
+        request.cursor,
+    )
 }

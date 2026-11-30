@@ -31,6 +31,7 @@ class FakeLibrary extends LibraryTransport {
   list(request: LibraryListRequest): Promise<LibraryPage> {
     this.calls.push({
       library: request.library,
+      query: request.query,
       cursor: request.cursor === null ? null : { ...request.cursor },
     });
     if (this.handler !== null) {
@@ -223,5 +224,91 @@ describe('LibraryViewComponent', () => {
     await fixture.whenStable();
     expect(element.textContent).toContain('Pelicula');
     expect(library.calls.at(-1)?.cursor).toBeNull();
+  });
+
+  it('searches once after a pause, hides the old cards and restores the list', async () => {
+    library.page = { hasMore: false, items: [card(1, 'Cancion', null)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    expect(library.calls).toEqual([
+      expect.objectContaining({ library: 'music', query: '', cursor: null }),
+    ]);
+
+    let release: (page: LibraryPage) => void = () => undefined;
+    library.handler = () =>
+      new Promise((resolve) => {
+        release = resolve;
+      });
+    const input = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
+    input.value = 'Ca';
+    input.dispatchEvent(new Event('input'));
+    input.value = 'Cancion';
+    input.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    fixture.detectChanges();
+    expect(library.calls.length).toBe(1);
+
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    fixture.detectChanges();
+    expect(library.calls.at(-1)?.query).toBe('Cancion');
+    expect(fixture.nativeElement.textContent).toContain('Actualizando los resultados');
+    expect(fixture.nativeElement.textContent).not.toContain('Artista');
+
+    release({ hasMore: false, items: [] });
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Ninguna ficha coincide');
+    expect(fixture.nativeElement.textContent).not.toContain('Importa canciones');
+
+    const beforeView = library.calls.length;
+    const viewButton = (fixture.nativeElement as HTMLElement).querySelector('[aria-pressed="false"]');
+    (viewButton as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.cards, .library-content')).not.toBeNull();
+    expect(library.calls.length).toBe(beforeView);
+
+    library.handler = () => Promise.resolve({ hasMore: false, items: [card(1, 'Cancion', null)] });
+    input.value = '   ';
+    input.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 320));
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(library.calls.at(-1)?.query).toBe('');
+    expect(fixture.nativeElement.textContent).toContain('Cancion');
+    expect(fixture.nativeElement.textContent).not.toContain('Ninguna ficha coincide');
+  });
+
+  it('drops a search response when the library changes', async () => {
+    let release: (page: LibraryPage) => void = () => undefined;
+    library.handler = (request) => {
+      if (request.library === 'music' && request.query === 'Cancion') {
+        return new Promise((resolve) => {
+          release = resolve;
+        });
+      }
+      return Promise.resolve({ hasMore: false, items: [card(9, 'Video', null)] });
+    };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+
+    const input = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
+    input.value = 'Cancion';
+    input.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 320));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Actualizando los resultados');
+
+    fixture.componentRef.setInput('library', LIBRARIES[1]);
+    await fixture.whenStable();
+    release({ hasMore: false, items: [card(3, 'Cancion tardía', null)] });
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
+    expect(element.textContent).toContain('Video');
+    expect(element.textContent).not.toContain('Cancion tardía');
+    expect(element.querySelector('article')?.getAttribute('data-item-id')).toBe('9');
   });
 });

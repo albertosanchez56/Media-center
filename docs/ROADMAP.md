@@ -1,13 +1,13 @@
 # Media Center — Hoja de ruta
 
 Estado del documento: planificación inicial. El desarrollo ha empezado con la fase 1 y el esquema de datos está aprobado.  
-Última actualización: 2026-11-26.
+Última actualización: 2026-11-30.
 
 Cada tarea es un incremento pequeño. No se inicia una tarea hasta cerrar las decisiones de las que depende. El seguimiento vivo está en [PROGRESS.md](PROGRESS.md).
 
 Leyenda de estados: pendiente, bloqueada, en curso, hecha.
 
-Las tareas hechas de la fase 0 son documentación. F1.1 dejó una aplicación de escritorio vacía. F1.2 añadió un comando de prueba de Rust invocado desde la interfaz. F1.3 colocó el armazón visual de cuatro zonas sin datos reales. F1.4 y F1.5 estudiaron la integración de libmpv en el diagnóstico de desarrollo y eligieron libmpv dentro del proceso (DC-17). F3.1 permite elegir archivos o una carpeta y la biblioteca de destino. F3.2 los copia o los mueve a la carpeta administrada y crea la ficha principal. F3.3 rellena esa ficha con las etiquetas que el archivo ya trae y guarda la portada incrustada cuando el formato se puede leer. F4.1 muestra las fichas de Música, Vídeos y Películas en lista y en cuadrícula. No hay búsqueda, favoritos, edición, reproducción ni descargas para la persona usuaria.
+Las tareas hechas de la fase 0 son documentación. F1.1 dejó una aplicación de escritorio vacía. F1.2 añadió un comando de prueba de Rust invocado desde la interfaz. F1.3 colocó el armazón visual de cuatro zonas sin datos reales. F1.4 y F1.5 estudiaron la integración de libmpv en el diagnóstico de desarrollo y eligieron libmpv dentro del proceso (DC-17). F3.1 permite elegir archivos o una carpeta y la biblioteca de destino. F3.2 los copia o los mueve a la carpeta administrada y crea la ficha principal. F3.3 rellena esa ficha con las etiquetas que el archivo ya trae y guarda la portada incrustada cuando el formato se puede leer. F4.1 muestra las fichas de Música, Vídeos y Películas en lista y en cuadrícula. F4.2 filtra la biblioteca activa por título, artista o álbum. No hay favoritos, edición, reproducción ni descargas para la persona usuaria.
 
 ## Fase 0 — Cerrar la planificación
 
@@ -216,7 +216,7 @@ Objetivo: ver, buscar y filtrar lo importado.
 
 - **Estado:** hecha el 2026-11-26
 - **Depende de:** F3.2 y F1.3
-- **Descripción:** Música, Vídeos y Películas muestran solo las fichas de su columna `library`. La vista inicial de la sesión es la cuadrícula y se puede cambiar a lista; no se recuerda al cerrar. El orden es `title COLLATE NOCASE` y, a igual título, `id`. `NOCASE` solo pliega el ASCII. La primera página no lleva cursor: una cadena vacía no significa «primera página», así que un título vacío también sale. Cada página pide 49 filas y devuelve 48, y la condición del cursor usa la misma colación que `ORDER BY`, para no saltar ni repetir títulos iguales. La consulta no une `stored_files`. La portada se pide con el protocolo `cover`, solo si la ruta ya decodificada queda dentro de la carpeta de imágenes, no es absoluta, no atraviesa el directorio, no es un enlace ni un punto de unión, y está registrada en `media_images`. JPEG, PNG, GIF y BMP se muestran. TIFF se guarda, pero la interfaz enseña el icono de la biblioteca sin pedirlo. Si una imagen falla, solo esa ficha usa el icono. No se activa el acceso general a archivos locales. Al terminar una importación con alguna ficha guardada, la biblioteca visible se recarga sin reiniciar. Cambiar de biblioteca descarta la respuesta que todavía no ha llegado. No hay búsqueda, favoritos, edición, reproducción ni borrado de fichas.
+- **Descripción:** Música, Vídeos y Películas muestran solo las fichas de su columna `library`. La vista inicial de la sesión es la cuadrícula y se puede cambiar a lista; no se recuerda al cerrar. El orden es `title COLLATE NOCASE` y, a igual título, `id`. `NOCASE` solo pliega el ASCII. La primera página no lleva cursor: una cadena vacía no significa «primera página», así que un título vacío también sale. Cada página pide 49 filas y devuelve 48, y la condición del cursor usa la misma colación que `ORDER BY`, para no saltar ni repetir títulos iguales. La consulta no une `stored_files`. La portada se pide con el protocolo `cover`, solo si la ruta ya decodificada queda dentro de la carpeta de imágenes, no es absoluta, no atraviesa el directorio, no es un enlace ni un punto de unión, y está registrada en `media_images`. JPEG, PNG, GIF y BMP se muestran. TIFF se guarda, pero la interfaz enseña el icono de la biblioteca sin pedirlo. Si una imagen falla, solo esa ficha usa el icono. No se activa el acceso general a archivos locales. Al terminar una importación con alguna ficha guardada, la biblioteca visible se recarga sin reiniciar. Cambiar de biblioteca descarta la respuesta que todavía no ha llegado. Esta tarea no incluye búsqueda, favoritos, edición, reproducción ni borrado de fichas.
 - **Criterios de aceptación:**
   - Música, Vídeos y Películas muestran solo sus fichas.
   - La persona puede alternar entre lista y cuadrícula.
@@ -224,11 +224,11 @@ Objetivo: ver, buscar y filtrar lo importado.
 
 ### F4.2 Buscar
 
-- **Estado:** bloqueada
-- **Depende de:** F4.1 y de los campos de búsqueda acordados
-- **Descripción:** Filtrar las fichas visibles por un texto.
+- **Estado:** hecha el 2026-11-30
+- **Depende de:** F4.1 y de los campos de búsqueda acordados para esta tarea en DP-12
+- **Descripción:** El cuadro «Buscar en esta biblioteca» filtra la biblioteca activa por una subcadena del título, del artista o del álbum. El texto se recorta. Vacío, o formado solo por espacios, pide el listado completo. Más de 200 caracteres no consulta y muestra «La búsqueda es demasiado larga.». La espera de la interfaz es de 300 ms. Mientras llega la página nueva, las fichas anteriores se retiran y se muestra «Actualizando los resultados…». Una respuesta atrasada se descarta si cambiaron el texto, la biblioteca o la revisión de importación. No se pide dos veces la misma página. Sin coincidencias, el estado dice «Ninguna ficha coincide» y «Prueba con otras palabras.». Cambiar de biblioteca vacía el cuadro. Cambiar entre lista y cuadrícula no vuelve a pedir datos. Por debajo de 900 px el cuadro ocupa su propia fila. La consulta sigue pidiendo 49 filas y devolviendo 48, con el mismo cursor y el mismo `ORDER BY` de F4.1. El predicado es `LIKE` parametrizado con `ESCAPE '\'`: `%`, `_` y `\` se buscan como texto. `LIKE` pliega mayúsculas ASCII y no pliega tildes ni la mayúscula de una letra acentuada. No se busca género, descripción, año, ruta ni nombre de archivo. No hay búsqueda global, filtros ni favoritos. No se añadió ICU, FTS5 ni una migración. Más adelante se quiere estudiar una búsqueda que ignore diferencias de tildes y de mayúsculas Unicode; las alternativas se estudiarán entonces.
 - **Criterios de aceptación:**
-  - El texto encuentra fichas por los campos que se hayan acordado.
+  - El texto encuentra fichas por título, artista y álbum en la biblioteca activa.
   - Borrar el texto restaura el listado de la biblioteca.
   - Una búsqueda sin resultados tiene un estado propio.
 
@@ -632,7 +632,7 @@ Podrán entrar en una hoja de ruta posterior cuando se decida abordarlas.
 
 1. La documentación de planificación queda en F0.1, F0.2, F0.3 y F0.4. El esquema inicial está aprobado y la migración 1 ya está creada.
 2. La fase 1 está hecha: ventana, puente, armazón e integración de libmpv dentro del proceso (DC-17).
-3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. La búsqueda sigue en F4.2. La escritura de etiquetas sigue en DP-11.
+3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. F4.2 filtra esa biblioteca por título, artista o álbum. Los favoritos siguen en F4.3 y el detalle en F4.4. La escritura de etiquetas sigue en DP-11.
 4. Importar, consultar, editar y crear playlists (fases 3 a 6).
 5. Completar la reproducción y el vídeo asociado (fases 7 y 8) con la integración ya elegida.
 6. Añadir la reconciliación de archivos y las descargas por lotes (fases 9 y 10).

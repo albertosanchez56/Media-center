@@ -21,6 +21,7 @@ export interface LibraryPage {
 
 export interface LibraryListRequest {
   library: LibraryId;
+  query: string;
   cursor: LibraryCursor | null;
 }
 

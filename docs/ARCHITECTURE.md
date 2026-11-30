@@ -1,7 +1,7 @@
 # Media Center — Arquitectura
 
 Estado del documento: propuesta de estructura, con la segunda revisión aplicada. La sección «Interfaz Angular implementada» describe el código que existe tras F1.3, «Motor experimental de F1.4 y F1.5» el estudio de libmpv, y «Organización del motor del producto» lo que se construirá en F7.1.  
-Última actualización: 2026-11-11.
+Última actualización: 2026-11-30.
 
 Este documento reparte responsabilidades entre la interfaz, la lógica y los datos. El procedimiento de copia y movimiento y la extracción de portadas están confirmados en [DECISIONS.md](DECISIONS.md). La integración de libmpv está elegida (DC-17). El esquema inicial de SQLite está aprobado (DC-18) en [DATABASE.md](DATABASE.md) y la migración 1 lo crea al arrancar. Las rutas están decididas (DC-22). La lectura de etiquetas usa lofty 0.25.5 y no escribe el archivo (DP-10). La escritura opcional sigue abierta en DP-11. Angular no ejecuta SQL.
 
@@ -249,7 +249,7 @@ En la barra de iconos los textos siguen en el DOM, ocultos solo visualmente, y c
 - Desde F4.1, Música, Vídeos y Películas muestran sus fichas en cuadrícula o en lista. Las playlists siguen en su estado vacío.
 - La barra inferior y el panel derecho no reproducen nada. Sus controles están deshabilitados.
 - Por debajo de 900 px el panel derecho no tiene alternativa. Conserva su área propia en la rejilla y su componente independiente para mostrarse más adelante como panel desplegable o vista alternativa, pero eso no está implementado.
-- No hay búsqueda, filtros, descargas ni ajustes en la interfaz. Desde F3.2, Música, Vídeos y Películas tienen un acceso Importar: elige archivos o una carpeta, la biblioteca de destino, y puede copiar o mover. Desde F4.1, al guardar una ficha la biblioteca visible se actualiza sin reiniciar. Las subcarpetas no se recorren; importarlas está pendiente de decidir.
+- Desde F4.2, la biblioteca activa tiene un cuadro de búsqueda por título, artista y álbum. La espera es de 300 ms. Al cambiar el texto se retiran las fichas visibles hasta que llega la página nueva. Por debajo de 900 px el cuadro pasa a su propia fila. No hay filtros, favoritos, descargas ni ajustes en la interfaz. Desde F3.2, Música, Vídeos y Películas tienen un acceso Importar: elige archivos o una carpeta, la biblioteca de destino, y puede copiar o mover. Desde F4.1, al guardar una ficha la biblioteca visible se actualiza sin reiniciar; si hay una búsqueda activa, la recarga conserva ese texto. Las subcarpetas no se recorren; importarlas está pendiente de decidir.
 - No hay router: la navegación es el signal de `NavigationService`.
 - Las llamadas a Rust de la interfaz son el puente de diagnóstico, el motor experimental de desarrollo, el estado de la carpeta, la importación y, desde F4.1, `library_list`.
 - Las portadas no salen del disco de la persona ni del protocolo general de archivos. Un esquema propio `cover` responde solo a `GET` de una imagen registrada en `media_images` cuya ruta, después de decodificarla, está dentro de la carpeta de imágenes del identificador y no es un enlace ni un punto de unión. La política de contenido permite `http://cover.localhost` y `https://cover.localhost` en `img-src`, en el encabezado de producción y en la etiqueta meta que usa el servidor de desarrollo. No se añade `asset:` ni un alcance de disco.

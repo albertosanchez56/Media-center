@@ -1,11 +1,11 @@
 # Media Center — Visión del proyecto
 
 Estado del documento: planificación inicial, con el esquema de datos aprobado.  
-Última actualización: 2026-11-26.
+Última actualización: 2026-11-30.
 
 Este documento describe qué es Media Center, a quién se dirige la primera versión y qué queda fuera de ella. Los requisitos detallados están en [REQUIREMENTS.md](REQUIREMENTS.md). Las decisiones cerradas y las que siguen abiertas están en [DECISIONS.md](DECISIONS.md).
 
-El esquema de SQLite descrito en [DATABASE.md](DATABASE.md) está aprobado (DC-18). La migración 1 crea la base al arrancar. El volumen se guarda en `app_settings`. F3.1 elige archivos o una carpeta y la biblioteca de destino. F3.2 copia o mueve esa selección a la carpeta administrada y crea la ficha principal. F3.3 rellena título, artista, álbum, género, año, descripción y duración cuando el archivo los trae en un formato que lofty 0.25.5 puede leer, y guarda la portada incrustada en la carpeta de imágenes. F3.4 comprueba que un MP4 entra en la biblioteca elegida, sea música, vídeos o películas. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada, sin copiarlo. F4.1 muestra esas fichas en lista y en cuadrícula, cada biblioteca con las suyas. La búsqueda, los favoritos, la edición y la reproducción no han empezado.
+El esquema de SQLite descrito en [DATABASE.md](DATABASE.md) está aprobado (DC-18). La migración 1 crea la base al arrancar. El volumen se guarda en `app_settings`. F3.1 elige archivos o una carpeta y la biblioteca de destino. F3.2 copia o mueve esa selección a la carpeta administrada y crea la ficha principal. F3.3 rellena título, artista, álbum, género, año, descripción y duración cuando el archivo los trae en un formato que lofty 0.25.5 puede leer, y guarda la portada incrustada en la carpeta de imágenes. F3.4 comprueba que un MP4 entra en la biblioteca elegida, sea música, vídeos o películas. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada, sin copiarlo. F4.1 muestra esas fichas en lista y en cuadrícula, cada biblioteca con las suyas. F4.2 filtra la biblioteca activa por título, artista o álbum. Los favoritos, la edición y la reproducción no han empezado.
 
 ## Qué es
 
