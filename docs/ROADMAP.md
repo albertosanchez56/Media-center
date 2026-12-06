@@ -244,9 +244,9 @@ Objetivo: ver, buscar y filtrar lo importado.
 
 ### F4.4 Ficha de detalle
 
-- **Estado:** bloqueada
+- **Estado:** hecha el 2026-12-06
 - **Depende de:** F4.1
-- **Descripción:** Abrir una ficha y ver sus metadatos, su imagen y el estado del archivo.
+- **Descripción:** Abrir una ficha, desde la lista o la cuadrícula, muestra los metadatos guardados, la imagen seleccionada y el estado ya registrado del archivo principal. El botón de abrir es independiente del de favorito. El comando `library_get_item` lee la ficha de esa biblioteca, la imagen con `selected = 1` y `stored_files.status` del vínculo `primary`. No consulta el disco, no escribe `stored_files`, `missing_since` ni `user_edited_fields`, y no muestra la ruta. «Disponible según el registro» no es una comprobación hecha al abrir. «Marcado como no disponible» conserva la ficha abierta. Si no hay fila del archivo principal, el texto dice que el registro no tiene esa información. Detectar y marcar un archivo ausente sigue en F9.1. Al volver se conservan la biblioteca, la búsqueda, el filtro de favoritos, la vista, las páginas ya cargadas y el desplazamiento. El foco vuelve al botón que abrió la ficha si sigue en el listado. El favorito del detalle usa `library_set_favorite`. Con el filtro activo, el listado se actualiza cuando SQLite confirma y la ficha puede seguir abierta. Una respuesta atrasada no pinta otra ficha ni otra biblioteca. Cambiar de biblioteca cierra el detalle. Escape cierra la ficha, salvo que el panel de importación esté abierto o el foco esté en un campo de texto. No hay edición, borrado ni reproducción. La migración 1 no cambia. No empieza F5.1.
 - **Criterios de aceptación:**
   - La ficha muestra los datos guardados y la imagen seleccionada.
   - Si el archivo físico está marcado como no disponible, la ficha lo indica y sigue pudiéndose abrir.
@@ -450,7 +450,7 @@ Objetivo: reconocer desapariciones y movimientos sin borrar fichas ni archivos.
 
 - **Estado:** bloqueada
 - **Depende de:** F3.2 y del método de comprobación
-- **Descripción:** Detectar que el archivo físico ya no está en su ruta.
+- **Descripción:** Detectar que el archivo físico ya no está en su ruta y registrar `missing`. F4.4 solo muestra el estado que ya está en SQLite y no hace esta detección.
 - **Criterios de aceptación:**
   - Las fichas vinculadas siguen existiendo.
   - La interfaz indica que el archivo no está disponible.
@@ -632,7 +632,7 @@ Podrán entrar en una hoja de ruta posterior cuando se decida abordarlas.
 
 1. La documentación de planificación queda en F0.1, F0.2, F0.3 y F0.4. El esquema inicial está aprobado y la migración 1 ya está creada.
 2. La fase 1 está hecha: ventana, puente, armazón e integración de libmpv dentro del proceso (DC-17).
-3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. F4.2 filtra esa biblioteca por título, artista o álbum. F4.3 marca favoritos y filtra la biblioteca activa por ellos. El detalle sigue en F4.4. La escritura de etiquetas sigue en DP-11.
+3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. F4.2 filtra esa biblioteca por título, artista o álbum. F4.3 marca favoritos y filtra la biblioteca activa por ellos. F4.4 abre la ficha y muestra sus datos, su imagen y el estado ya registrado del archivo, sin comprobar el disco. La edición sigue en F5.1. La detección de archivos ausentes sigue en F9.1. La escritura de etiquetas sigue en DP-11.
 4. Importar, consultar, editar y crear playlists (fases 3 a 6).
 5. Completar la reproducción y el vídeo asociado (fases 7 y 8) con la integración ya elegida.
 6. Añadir la reconciliación de archivos y las descargas por lotes (fases 9 y 10).

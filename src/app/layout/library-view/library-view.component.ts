@@ -3,6 +3,9 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  HostListener,
+  Injector,
+  afterNextRender,
   effect,
   inject,
   input,
@@ -14,8 +17,9 @@ import { ImportPanelComponent } from '../../import/import-panel.component';
 import { ImportSession } from '../../import/import-session';
 import { coverUrl, displayTitle, formatDuration } from '../../library/library-card';
 import { LibraryCatalog } from '../../library/library-catalog';
-import { LibraryCard } from '../../library/library-transport';
+import { FileRecordStatus, LibraryCard, LibraryDetail, LibraryTransport } from '../../library/library-transport';
 import { Library, LibraryId } from '../../navigation/navigation';
+import { describeError } from '../../shared/describe-error';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 
@@ -29,12 +33,18 @@ import { IconComponent } from '../../shared/icon/icon.component';
 export class LibraryViewComponent {
   private readonly session = inject(ImportSession);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly transport = inject(LibraryTransport);
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
   private observer: IntersectionObserver | null = null;
   private sentinelVisible = false;
   private wasLoading = false;
   private seenLibrary: LibraryId | null = null;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private detailToken = 0;
+  private scrollOffset = 0;
+  private openedFromId: number | null = null;
 
   protected readonly catalog = inject(LibraryCatalog);
   protected readonly view = signal<'grid' | 'list'>('grid');
@@ -42,6 +52,11 @@ export class LibraryViewComponent {
   protected readonly favoritesOnly = signal(false);
   private readonly committed = signal('');
   protected readonly failedCovers = signal<ReadonlySet<number>>(new Set());
+  protected readonly detailOpen = signal(false);
+  protected readonly detailPhase = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  protected readonly detailItem = signal<LibraryDetail | null>(null);
+  protected readonly detailError = signal<string | null>(null);
+  private detailCoverFailed = signal(false);
 
   readonly library = input.required<Library>();
 
@@ -55,6 +70,7 @@ export class LibraryViewComponent {
       if (libraryChanged) {
         this.seenLibrary = library;
         untracked(() => {
+          this.dismissDetail(false);
           this.failedCovers.set(new Set());
           this.sentinelVisible = false;
           this.query.set('');
@@ -76,7 +92,15 @@ export class LibraryViewComponent {
     effect(() => {
       const element = this.sentinel()?.nativeElement;
       this.catalog.cards();
-      untracked(() => this.observe(element));
+      const paused = this.detailOpen();
+      untracked(() => {
+        if (paused) {
+          this.observer?.disconnect();
+          this.observer = null;
+          return;
+        }
+        this.observe(element);
+      });
     });
 
     effect(() => {
@@ -106,7 +130,94 @@ export class LibraryViewComponent {
   }
 
   protected toggleFavorite(card: LibraryCard): void {
-    this.catalog.setFavorite(card.id, !card.favorite);
+    void this.catalog.setFavorite(card.id, !card.favorite);
+  }
+
+  protected openDetail(card: LibraryCard): void {
+    if (!this.detailOpen()) {
+      this.scrollOffset = this.scrollParent()?.scrollTop ?? 0;
+    }
+    this.openedFromId = card.id;
+    this.detailCoverFailed.set(false);
+    this.detailOpen.set(true);
+    void this.requestDetail(card.id);
+  }
+
+  protected closeDetail(): void {
+    this.dismissDetail(true);
+  }
+
+  protected retryDetail(): void {
+    const id = this.openedFromId;
+    if (id === null) {
+      return;
+    }
+    void this.requestDetail(id);
+  }
+
+  protected toggleDetailFavorite(): void {
+    const item = this.detailItem();
+    if (item === null || this.catalog.pendingFavorites().has(item.id)) {
+      return;
+    }
+    const next = !item.favorite;
+    const token = this.detailToken;
+    const library = this.library().id;
+    this.detailItem.set({ ...item, favorite: next });
+    void this.catalog.setFavorite(item.id, next).then((outcome) => {
+      if (token !== this.detailToken || this.library().id !== library) {
+        return;
+      }
+      const current = this.detailItem();
+      if (current === null || current.id !== item.id) {
+        return;
+      }
+      if (outcome === 'failed') {
+        this.detailItem.set({ ...current, favorite: item.favorite });
+      } else if (outcome === 'saved') {
+        this.detailItem.set({ ...current, favorite: next });
+      }
+    });
+  }
+
+  protected detailImage(): string | null {
+    const item = this.detailItem();
+    if (item === null || this.detailCoverFailed()) {
+      return null;
+    }
+    return coverUrl(item.cover);
+  }
+
+  protected detailCoverFailedNow(): void {
+    this.detailCoverFailed.set(true);
+  }
+
+  protected fileStatusText(status: FileRecordStatus): string {
+    switch (status) {
+      case 'available':
+        return 'Disponible según el registro. No se ha comprobado el disco al abrir la ficha.';
+      case 'missing':
+        return 'Marcado como no disponible. La ficha se conserva.';
+      case 'unknown':
+        return 'Estado no comprobado: el registro no tiene información del archivo principal.';
+    }
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  protected onEscape(event: Event): void {
+    if (!this.detailOpen() || this.session.visible()) {
+      return;
+    }
+    const target = event.target;
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement
+    ) {
+      return;
+    }
+    event.preventDefault();
+    this.closeDetail();
   }
 
   protected onSearch(value: string): void {
@@ -149,6 +260,79 @@ export class LibraryViewComponent {
       next.add(id);
       return next;
     });
+  }
+
+  private requestDetail(id: number): void {
+    const library = this.library().id;
+    this.detailToken += 1;
+    const token = this.detailToken;
+    this.detailItem.set(null);
+    this.detailError.set(null);
+    this.detailPhase.set('loading');
+    void this.transport.getItem({ id, library }).then(
+      (item) => {
+        if (token !== this.detailToken || this.library().id !== library || !this.detailOpen()) {
+          return;
+        }
+        if (item.id !== id) {
+          return;
+        }
+        this.detailItem.set(item);
+        this.detailPhase.set('ready');
+      },
+      (error: unknown) => {
+        if (token !== this.detailToken || this.library().id !== library || !this.detailOpen()) {
+          return;
+        }
+        this.detailError.set(describeError(error));
+        this.detailPhase.set('error');
+      },
+    );
+  }
+
+  private dismissDetail(restoreFocus: boolean): void {
+    const wasOpen = this.detailOpen();
+    this.detailToken += 1;
+    this.detailOpen.set(false);
+    this.detailItem.set(null);
+    this.detailError.set(null);
+    this.detailPhase.set('idle');
+    if (!wasOpen || !restoreFocus) {
+      if (!restoreFocus) {
+        this.openedFromId = null;
+      }
+      return;
+    }
+    const id = this.openedFromId;
+    const offset = this.scrollOffset;
+    afterNextRender(
+      () => {
+        const scroller = this.scrollParent();
+        if (scroller !== null) {
+          scroller.scrollTop = offset;
+        }
+        if (id === null) {
+          return;
+        }
+        const button = this.host.nativeElement.querySelector(`button.open-card[data-item-id="${id}"]`);
+        if (button instanceof HTMLButtonElement) {
+          button.focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private scrollParent(): HTMLElement | null {
+    let node = this.host.nativeElement.parentElement;
+    while (node !== null) {
+      const overflow = getComputedStyle(node).overflowY;
+      if (overflow === 'auto' || overflow === 'scroll') {
+        return node;
+      }
+      node = node.parentElement;
+    }
+    return null;
   }
 
   private observe(element: HTMLElement | undefined): void {

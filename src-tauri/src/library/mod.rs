@@ -41,6 +41,31 @@ pub struct LibraryPage {
     pub has_more: bool,
 }
 
+/// Estado guardado del archivo principal. No es una comprobación del disco.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FileRecordStatus {
+    Available,
+    Missing,
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryDetail {
+    pub id: i64,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub genre: String,
+    pub year: Option<i64>,
+    pub description: String,
+    pub duration_ms: Option<i64>,
+    pub favorite: bool,
+    pub cover: Option<String>,
+    pub file_status: FileRecordStatus,
+}
+
 const MAX_QUERY_CHARS: usize = 200;
 
 pub fn list_library(
@@ -90,6 +115,55 @@ pub fn set_favorite(
         return Err("La ficha no está en esta biblioteca.".into());
     }
     Ok(favorite)
+}
+
+/// Lee una ficha y el estado ya registrado de su archivo principal.
+/// No consulta el disco y no escribe `stored_files` ni `user_edited_fields`.
+pub fn get_item(db: &Database, library: &str, id: i64) -> Result<LibraryDetail, String> {
+    if !matches!(library, "music" | "video" | "movie") {
+        return Err("La biblioteca no es válida.".into());
+    }
+    let found = db
+        .with_connection(|connection| match connection.query_row(
+            "SELECT item.id, item.title, item.artist, item.album, item.genre, item.year,
+                    item.description, item.duration_ms, item.favorite, cover.relative_path,
+                    file.status
+             FROM media_items AS item
+             LEFT JOIN media_images AS cover
+               ON cover.media_item_id = item.id AND cover.selected = 1
+             LEFT JOIN item_files AS link
+               ON link.media_item_id = item.id AND link.role = 'primary'
+             LEFT JOIN stored_files AS file
+               ON file.id = link.stored_file_id
+             WHERE item.id = ?1 AND item.library = ?2",
+            rusqlite::params![id, library],
+            |row| {
+                let status: Option<String> = row.get(10)?;
+                Ok(LibraryDetail {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    artist: row.get(2)?,
+                    album: row.get(3)?,
+                    genre: row.get(4)?,
+                    year: row.get(5)?,
+                    description: row.get(6)?,
+                    duration_ms: row.get(7)?,
+                    favorite: row.get::<_, i64>(8)? != 0,
+                    cover: row.get(9)?,
+                    file_status: match status.as_deref() {
+                        Some("available") => FileRecordStatus::Available,
+                        Some("missing") => FileRecordStatus::Missing,
+                        _ => FileRecordStatus::Unknown,
+                    },
+                })
+            },
+        ) {
+            Ok(detail) => Ok(Some(detail)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(error) => Err(error),
+        })
+        .map_err(|error| error.to_string())?;
+    found.ok_or_else(|| "La ficha no está en esta biblioteca.".to_string())
 }
 
 fn now_iso() -> String {
@@ -834,5 +908,150 @@ mod tests {
         assert!(!second.items.iter().any(|card| {
             first.items.iter().any(|shown| shown.id == card.id) || card.id == boundary
         }));
+    }
+
+    fn insert_stored(connection: &rusqlite::Connection, path: &str, status: &str) -> i64 {
+        connection
+            .execute(
+                "INSERT INTO stored_files (
+                    storage, path, path_key, size_bytes, modified_at, container, status,
+                    created_at, updated_at
+                 ) VALUES ('managed', ?1, ?2, 10, ?3, 'mp4', ?4, ?3, ?3)",
+                params![path, path.to_ascii_lowercase(), WHEN, status],
+            )
+            .unwrap();
+        connection.last_insert_rowid()
+    }
+
+    fn link_primary(connection: &rusqlite::Connection, item: i64, file: i64) {
+        connection
+            .execute(
+                "INSERT INTO item_files (media_item_id, stored_file_id, role, created_at)
+                 VALUES (?1, ?2, 'primary', ?3)",
+                params![item, file, WHEN],
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn detail_reads_saved_fields_cover_and_registered_status() {
+        let scratch = Scratch::new();
+        let db = database(&scratch);
+        let id = db
+            .with_connection(|connection| {
+                let file = insert_stored(connection, "Z:\\no-existe\\f44.mp4", "available");
+                let item = insert_card(connection, "music", "Cancion", "Artista", "Disco", Some(1000));
+                connection
+                    .execute(
+                        "UPDATE media_items
+                         SET genre = 'Jazz', year = 1999, description = 'Notas'
+                         WHERE id = ?1",
+                        [item],
+                    )
+                    .unwrap();
+                link_primary(connection, item, file);
+                insert_image(connection, item, "embedded", "embedded/old.jpg", 0);
+                insert_image(connection, item, "user", "user/portada.jpg", 1);
+                Ok(item)
+            })
+            .unwrap();
+
+        let detail = get_item(&db, "music", id).unwrap();
+        assert_eq!(detail.title, "Cancion");
+        assert_eq!(detail.artist, "Artista");
+        assert_eq!(detail.album, "Disco");
+        assert_eq!(detail.genre, "Jazz");
+        assert_eq!(detail.year, Some(1999));
+        assert_eq!(detail.description, "Notas");
+        assert_eq!(detail.duration_ms, Some(1000));
+        assert!(!detail.favorite);
+        assert_eq!(detail.cover.as_deref(), Some("user/portada.jpg"));
+        assert_eq!(detail.file_status, FileRecordStatus::Available);
+        let (status, updated, edited): (String, String, String) = db
+            .with_connection(|connection| {
+                connection.query_row(
+                    "SELECT file.status, file.updated_at, item.user_edited_fields
+                     FROM media_items AS item
+                     JOIN item_files AS link ON link.media_item_id = item.id
+                     JOIN stored_files AS file ON file.id = link.stored_file_id
+                     WHERE item.id = ?1",
+                    [id],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                )
+            })
+            .unwrap();
+        assert_eq!(status, "available");
+        assert_eq!(updated, WHEN);
+        assert_eq!(edited, "{}");
+    }
+
+    #[test]
+    fn detail_without_tags_or_cover_reports_unknown_when_the_file_row_is_absent() {
+        let scratch = Scratch::new();
+        let db = database(&scratch);
+        let id = db
+            .with_connection(|connection| {
+                Ok(insert_card(connection, "music", "clip", "", "", None))
+            })
+            .unwrap();
+        let detail = get_item(&db, "music", id).unwrap();
+        assert_eq!(detail.title, "clip");
+        assert_eq!(detail.artist, "");
+        assert_eq!(detail.album, "");
+        assert_eq!(detail.genre, "");
+        assert_eq!(detail.year, None);
+        assert_eq!(detail.description, "");
+        assert_eq!(detail.duration_ms, None);
+        assert!(detail.cover.is_none());
+        assert_eq!(detail.file_status, FileRecordStatus::Unknown);
+    }
+
+    #[test]
+    fn shared_file_cards_keep_their_own_detail_and_the_same_registered_status() {
+        let scratch = Scratch::new();
+        let db = database(&scratch);
+        let (music, video) = db
+            .with_connection(|connection| {
+                let file = insert_stored(connection, "f35-concierto.mp4", "missing");
+                let music = insert_card(connection, "music", "Cancion", "Artista", "Disco", Some(1000));
+                let video = insert_card(connection, "video", "Concierto", "", "", None);
+                connection
+                    .execute(
+                        "UPDATE media_items SET favorite = 1, description = 'Musica' WHERE id = ?1",
+                        [music],
+                    )
+                    .unwrap();
+                connection
+                    .execute(
+                        "UPDATE media_items SET description = 'Video' WHERE id = ?1",
+                        [video],
+                    )
+                    .unwrap();
+                link_primary(connection, music, file);
+                link_primary(connection, video, file);
+                insert_image(connection, music, "embedded", "embedded/11.jpg", 1);
+                insert_image(connection, video, "embedded", "embedded/12.jpg", 1);
+                Ok((music, video))
+            })
+            .unwrap();
+
+        let music_detail = get_item(&db, "music", music).unwrap();
+        let video_detail = get_item(&db, "video", video).unwrap();
+        assert_eq!(music_detail.description, "Musica");
+        assert!(music_detail.favorite);
+        assert_eq!(music_detail.cover.as_deref(), Some("embedded/11.jpg"));
+        assert_eq!(video_detail.description, "Video");
+        assert!(!video_detail.favorite);
+        assert_eq!(video_detail.cover.as_deref(), Some("embedded/12.jpg"));
+        assert_eq!(music_detail.file_status, FileRecordStatus::Missing);
+        assert_eq!(video_detail.file_status, FileRecordStatus::Missing);
+        assert!(get_item(&db, "video", music).is_err());
+        assert!(get_item(&db, "music", 0).is_err());
+        let status: String = db
+            .with_connection(|connection| {
+                connection.query_row("SELECT status FROM stored_files", [], |row| row.get(0))
+            })
+            .unwrap();
+        assert_eq!(status, "missing");
     }
 }

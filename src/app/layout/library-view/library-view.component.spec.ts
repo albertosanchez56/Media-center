@@ -3,8 +3,11 @@ import { FileDialog } from '../../import/file-dialog';
 import { ImportTransport } from '../../import/import-transport';
 import { ImportSession } from '../../import/import-session';
 import {
+  DetailRequest,
   FavoriteRequest,
+  FileRecordStatus,
   LibraryCard,
+  LibraryDetail,
   LibraryListRequest,
   LibraryPage,
   LibraryTransport,
@@ -60,6 +63,33 @@ class FakeLibrary extends LibraryTransport {
     }
     return Promise.resolve(request.favorite);
   }
+
+  detailCalls: DetailRequest[] = [];
+  detailHandler: ((request: DetailRequest) => Promise<LibraryDetail>) | null = null;
+
+  getItem(request: DetailRequest): Promise<LibraryDetail> {
+    this.detailCalls.push({ ...request });
+    if (this.detailHandler !== null) {
+      return this.detailHandler(request);
+    }
+    return Promise.resolve(detailOf(request.id, 'available'));
+  }
+}
+
+function detailOf(id: number, fileStatus: FileRecordStatus, title = 'Cancion'): LibraryDetail {
+  return {
+    id,
+    title,
+    artist: 'Artista',
+    album: 'Disco',
+    genre: `Genero ${id}`,
+    year: 1999,
+    description: `Notas ${id}`,
+    durationMs: 1000,
+    favorite: false,
+    cover: id === 12 ? null : 'embedded/11.jpg',
+    fileStatus,
+  };
 }
 
 function card(id: number, libraryTitle: string, cover: string | null, favorite = false): LibraryCard {
@@ -386,5 +416,167 @@ describe('LibraryViewComponent', () => {
     expect(moved.getAttribute('aria-pressed')).toBe('false');
     expect(library.calls.at(-1)?.favoritesOnly).toBe(false);
     expect(library.calls.at(-1)?.library).toBe('video');
+  });
+
+  it('opens a card from the grid and the list without using the favorite button', async () => {
+    library.page = { hasMore: false, items: [card(11, 'Cancion', 'embedded/11.jpg', true)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const queries = library.calls.length;
+
+    element.querySelector<HTMLButtonElement>('button.favorite')!.click();
+    await fixture.whenStable();
+    expect(element.querySelector('.detail')).toBeNull();
+
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    expect(element.querySelector('.detail')?.textContent).toContain('Genero 11');
+    expect(element.querySelector('.detail')?.textContent).toContain('Disponible según el registro');
+    expect(element.querySelector('.detail img')?.getAttribute('src')).toBe('http://cover.localhost/embedded/11.jpg');
+    expect(library.calls.length).toBe(queries);
+
+    element.querySelector<HTMLButtonElement>('.detail-back')!.click();
+    await fixture.whenStable();
+    expect(element.querySelector('.detail')).toBeNull();
+    expect(document.activeElement).toBe(element.querySelector('button.open-card'));
+    expect(library.calls.length).toBe(queries);
+
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.includes('Lista'))!.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    expect(element.querySelector('.cards')?.getAttribute('data-view')).toBe('list');
+    expect(element.querySelector('.detail')).not.toBeNull();
+  });
+
+  it('keeps the library scroll and ignores a late detail from another card or library', async () => {
+    library.page = {
+      hasMore: false,
+      items: [card(1, 'Cancion', null), card(2, 'Otra', null)],
+    };
+    const pending = new Map<number, (detail: LibraryDetail) => void>();
+    library.detailHandler = (request) =>
+      new Promise((resolve) => {
+        pending.set(request.id, resolve);
+      });
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const parent = element.parentElement as HTMLElement;
+    parent.style.overflowY = 'scroll';
+    parent.style.height = '80px';
+    element.style.minHeight = '400px';
+    parent.scrollTop = 30;
+
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Cargando la ficha');
+    element.querySelector<HTMLButtonElement>('.detail-back')!.click();
+    fixture.detectChanges();
+    element.querySelectorAll<HTMLButtonElement>('button.open-card')[1].click();
+    fixture.detectChanges();
+    pending.get(2)!(detailOf(2, 'missing', 'Otra'));
+    await fixture.whenStable();
+    pending.get(1)!(detailOf(1, 'available', 'Cancion'));
+    await fixture.whenStable();
+    expect(element.querySelector('.file-status')?.textContent).toContain('Marcado como no disponible');
+    expect(element.querySelector('.detail')?.textContent).toContain('Genero 2');
+    expect(element.querySelector('.detail')?.textContent).not.toContain('Genero 1');
+    element.querySelector<HTMLButtonElement>('.detail-back')!.click();
+    await fixture.whenStable();
+
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    fixture.detectChanges();
+    fixture.componentRef.setInput('library', LIBRARIES[1]);
+    await fixture.whenStable();
+    pending.get(1)!(detailOf(1, 'available', 'Cancion'));
+    await fixture.whenStable();
+    expect(element.querySelector('.detail')).toBeNull();
+    expect(element.querySelector('h1')?.textContent).toContain('Vídeos');
+    expect(element.textContent).not.toContain('Genero 1');
+
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    parent.scrollTop = 30;
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.detail-back')!.click();
+    await fixture.whenStable();
+    expect(parent.scrollTop).toBe(30);
+    expect(element.querySelector('.detail')).toBeNull();
+  });
+
+  it('drops a detail response after closing and keeps the favorite filter in sync', async () => {
+    library.page = { hasMore: false, items: [card(4, 'Cancion', null, true)] };
+    let releaseDetail: (detail: LibraryDetail) => void = () => undefined;
+    library.detailHandler = () =>
+      new Promise((resolve) => {
+        releaseDetail = resolve;
+      });
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.detail-back')!.click();
+    fixture.detectChanges();
+    releaseDetail(detailOf(4, 'unknown'));
+    await fixture.whenStable();
+    expect(element.querySelector('.detail')).toBeNull();
+    expect(element.textContent).not.toContain('Estado no comprobado');
+
+    library.detailHandler = (request) => Promise.resolve({ ...detailOf(request.id, 'available'), favorite: true });
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    const favorites = [...element.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Favoritos'),
+    ) as HTMLButtonElement;
+    favorites.click();
+    await fixture.whenStable();
+    let releaseFavorite: (value: boolean) => void = () => undefined;
+    library.favoriteHandler = () =>
+      new Promise((resolve) => {
+        releaseFavorite = resolve;
+      });
+    library.page = { hasMore: false, items: [] };
+    element.querySelector<HTMLButtonElement>('.detail button.favorite')!.click();
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.includes('Lista'))!.click();
+    fixture.detectChanges();
+    releaseFavorite(false);
+    await fixture.whenStable();
+    expect(element.querySelector('.detail')).not.toBeNull();
+    expect(element.querySelector('.detail button.favorite')?.getAttribute('aria-pressed')).toBe('false');
+    expect(element.querySelector('.detail')?.textContent).toContain('Genero 4');
+    element.querySelector<HTMLButtonElement>('.detail-back')!.click();
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Ningún favorito en esta biblioteca');
+    expect(library.calls.at(-1)?.favoritesOnly).toBe(true);
+  });
+
+  it('leaves the detail open when Escape belongs to the import panel', async () => {
+    library.page = { hasMore: false, items: [card(4, 'Cancion', null)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('.import-button')!.click();
+    await fixture.whenStable();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(element.querySelector('.detail')).not.toBeNull();
+    expect(element.querySelector('.import-panel')).not.toBeNull();
+
+    element.querySelector<HTMLButtonElement>('.import-panel .text-button')!.click();
+    await fixture.whenStable();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(element.querySelector('.detail')).toBeNull();
+    expect(element.querySelector('.cards')).not.toBeNull();
   });
 });

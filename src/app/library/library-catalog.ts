@@ -62,22 +62,22 @@ export class LibraryCatalog {
     void this.request(this.generation, library, normalized, favoritesOnly, null, false);
   }
 
-  setFavorite(id: number, favorite: boolean): void {
+  setFavorite(id: number, favorite: boolean): Promise<'saved' | 'failed' | 'stale' | 'ignored'> {
     if (this.pending.has(id) || this.libraryId === null) {
-      return;
+      return Promise.resolve('ignored');
     }
     const current = this.cards().find((card) => card.id === id);
-    if (current === undefined || current.favorite === favorite) {
-      return;
+    if (current !== undefined && current.favorite === favorite) {
+      return Promise.resolve('ignored');
     }
-    const previous = current.favorite;
+    const previous = current?.favorite ?? !favorite;
     const library = this.libraryId;
     const generation = this.generation;
     this.pending.add(id);
     this.pendingFavorites.set(new Set(this.pending));
     this.favoriteError.set(null);
     this.cards.update((cards) => cards.map((card) => (card.id === id ? { ...card, favorite } : card)));
-    void this.finishFavorite(generation, library, id, favorite, previous);
+    return this.finishFavorite(generation, library, id, favorite, previous);
   }
 
   continue(): void {
@@ -120,24 +120,26 @@ export class LibraryCatalog {
     id: number,
     favorite: boolean,
     previous: boolean,
-  ): Promise<void> {
+  ): Promise<'saved' | 'failed' | 'stale'> {
     try {
       const saved = await this.transport.setFavorite({ id, library, favorite });
       if (generation !== this.generation || this.libraryId !== library) {
-        return;
+        return 'stale';
       }
       if (this.favoritesOnly) {
         this.reload();
-        return;
+        return 'saved';
       }
       this.overlays.set(id, saved);
       this.cards.update((cards) => cards.map((card) => (card.id === id ? { ...card, favorite: saved } : card)));
+      return 'saved';
     } catch {
       if (generation !== this.generation || this.libraryId !== library) {
-        return;
+        return 'stale';
       }
       this.cards.update((cards) => cards.map((card) => (card.id === id ? { ...card, favorite: previous } : card)));
       this.favoriteError.set('No se ha podido guardar el favorito.');
+      return 'failed';
     } finally {
       if (this.pending.delete(id)) {
         this.pendingFavorites.set(new Set(this.pending));

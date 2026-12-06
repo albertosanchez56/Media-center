@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { LibraryCatalog } from './library-catalog';
 import {
+  DetailRequest,
   FavoriteRequest,
   LibraryCard,
+  LibraryDetail,
   LibraryListRequest,
   LibraryPage,
   LibraryTransport,
@@ -31,6 +33,10 @@ class FakeLibrary extends LibraryTransport {
       return Promise.reject(this.favoriteFailure);
     }
     return this.favoritePending ?? Promise.resolve(request.favorite);
+  }
+
+  getItem(_request: DetailRequest): Promise<LibraryDetail> {
+    return Promise.reject('La ficha no está en esta biblioteca.');
   }
 }
 

@@ -351,13 +351,15 @@ Cada cambio posterior es una migración nueva, con su número en `schema_migrati
 
 ## Ejemplo de lectura
 
-F4.1 no usa este recorrido completo. Su listado lee la ficha y la ruta relativa de la imagen seleccionada. No une el archivo físico, no muestra la ruta y no marca el archivo ausente: esa señal queda en F4.4. El orden del listado es el título con `COLLATE NOCASE` y después el `id`. La migración 1 no cambia.
+F4.1 no usa este recorrido completo. Su listado lee la ficha y la ruta relativa de la imagen seleccionada. No une el archivo físico, no muestra la ruta y no marca el archivo ausente. El orden del listado es el título con `COLLATE NOCASE` y después el `id`. La migración 1 no cambia.
 
 F4.2 usa la misma lectura y añade un `LIKE` parametrizado, con `ESCAPE '\'`, sobre `title`, `artist` y `album`. El patrón lleva `%` al principio y al final, y escapa `\`, `%` y `_`. `LIKE` no usa `COLLATE NOCASE`: pliega mayúsculas ASCII y no pliega tildes ni la mayúscula de una letra acentuada. Un índice de árbol no acelera `LIKE '%texto%'`. La migración 1 sigue igual.
 
 F4.3 añade `item.favorite` a esa lectura. Con el filtro activo, la consulta incluye el predicado fijo `AND item.favorite = 1`. La escritura es `UPDATE media_items SET favorite = ?1, updated_at = ?2 WHERE id = ?3 AND library = ?4`. Si no cambia exactamente una fila, la ficha no está en esa biblioteca. No se une `stored_files`: dos fichas del mismo archivo conservan favoritos distintos. No se añade un índice. La migración 1 sigue igual.
 
-Para pintar el detalle o la reproducción de una canción, cuando esas pantallas existan, la aplicación:
+F4.4 no cambia el listado. El detalle lee una ficha por `id` y `library`, la imagen con `selected = 1` y el `status` del `stored_files` unido por el vínculo `primary`. No consulta el disco, no escribe `stored_files`, `missing_since` ni `user_edited_fields`, y no muestra la ruta, el tamaño ni el hash. `available` se presenta como el valor del registro, no como una comprobación hecha al abrir. `missing` se presenta como una marca ya guardada y la ficha sigue abriéndose. Sin fila del archivo principal, la interfaz dice que el registro no tiene esa información. Escribir `missing` sigue siendo de F9.1. La migración 1 sigue igual.
+
+Para pintar la reproducción de una canción, cuando esa pantalla exista, la aplicación:
 
 1. Lee la ficha en `media_items`.
 2. Lee su vínculo `primary` y, si existe, el `associated_video`.

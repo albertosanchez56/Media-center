@@ -91,7 +91,7 @@ Las imágenes y los metadatos personalizados pertenecen a la ficha. Dos fichas d
 | I-05 | La portada incrustada se extrae a la carpeta de imágenes cuando existe | Confirmado. Coincide con V-01 |
 | I-06 | La información importada se puede corregir y completar | Confirmado |
 | I-07 | La aplicación detecta archivos renombrados, movidos o eliminados fuera de ella | Confirmado. El método de identificación del archivo está pendiente |
-| I-08 | La ficha de un archivo desaparecido se conserva | Confirmado |
+| I-08 | La ficha de un archivo desaparecido se conserva | Confirmado. F4.4 muestra la marca ya registrada y la ficha sigue abriéndose. Detectar y escribir esa marca sigue en F9.1 |
 | I-09 | La aplicación no elimina archivos físicos sin autorización | Confirmado |
 | I-10 | Copiar o mover sigue el procedimiento seguro de [ARCHITECTURE.md](ARCHITECTURE.md) | Confirmado |
 | I-11 | Una operación de copia o movimiento incompleta se puede recuperar | Confirmado |
@@ -135,7 +135,7 @@ La interfaz debe dejar claro que la descarga corresponde a quien usa la aplicaci
 | M-05 | Un cambio personalizado prevalece sobre el metadato importado o descargado | Confirmado |
 | M-06 | Editar metadatos en la aplicación no modifica el archivo original | Confirmado como comportamiento por defecto |
 | M-07 | Se contempla escribir etiquetas en archivos compatibles como acción opcional | Previsto. La herramienta, los formatos y el momento de ofrecerla están pendientes |
-| M-08 | Los metadatos personalizados y las imágenes pertenecen a la ficha, no al archivo físico compartido | Confirmado |
+| M-08 | Los metadatos personalizados y las imágenes pertenecen a la ficha, no al archivo físico compartido | Confirmado. F4.4 muestra los datos, el favorito y la portada de cada ficha, aunque compartan archivo |
 | M-09 | Eliminar una ficha no borra el archivo físico, aunque sea la última que lo utiliza | Confirmado. Sí quita sus vínculos, sus apariciones y sus filas de imagen |
 
 Las columnas del esquema inicial están aprobadas en [DATABASE.md](DATABASE.md). La base no está creada. La duración real del archivo no es editable en ninguna biblioteca.

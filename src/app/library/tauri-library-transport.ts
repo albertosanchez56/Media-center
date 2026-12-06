@@ -1,6 +1,13 @@
 import { Injectable } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
-import { FavoriteRequest, LibraryListRequest, LibraryPage, LibraryTransport } from './library-transport';
+import {
+  DetailRequest,
+  FavoriteRequest,
+  LibraryDetail,
+  LibraryListRequest,
+  LibraryPage,
+  LibraryTransport,
+} from './library-transport';
 
 @Injectable({ providedIn: 'root' })
 export class TauriLibraryTransport extends LibraryTransport {
@@ -10,5 +17,9 @@ export class TauriLibraryTransport extends LibraryTransport {
 
   setFavorite(request: FavoriteRequest): Promise<boolean> {
     return invoke<boolean>('library_set_favorite', { request });
+  }
+
+  getItem(request: DetailRequest): Promise<LibraryDetail> {
+    return invoke<LibraryDetail>('library_get_item', { request });
   }
 }

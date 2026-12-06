@@ -5,7 +5,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::db::Database;
 
-use super::{LibraryCursor, LibraryPage, list_library, set_favorite};
+use super::{LibraryCursor, LibraryDetail, LibraryPage, get_item, list_library, set_favorite};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,6 +24,13 @@ pub struct FavoriteRequest {
     pub id: i64,
     pub library: String,
     pub favorite: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DetailRequest {
+    pub id: i64,
+    pub library: String,
 }
 
 #[tauri::command]
@@ -47,4 +54,10 @@ pub fn library_set_favorite(app: AppHandle, request: FavoriteRequest) -> Result<
         request.id,
         request.favorite,
     )
+}
+
+#[tauri::command]
+pub fn library_get_item(app: AppHandle, request: DetailRequest) -> Result<LibraryDetail, String> {
+    let database = app.state::<Database>();
+    get_item(database.inner(), &request.library, request.id)
 }

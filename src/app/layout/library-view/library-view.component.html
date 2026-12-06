@@ -36,7 +36,8 @@
   <p class="status" role="alert">{{ message }}</p>
 }
 
-<div class="library-content" [class.is-placeholder]="catalog.cards().length === 0">
+<div class="library-content" [class.is-placeholder]="!detailOpen() && catalog.cards().length === 0">
+  <div class="library-results" [hidden]="detailOpen()">
   @if (catalog.loading() && catalog.cards().length === 0 && catalog.updating()) {
     <p class="status is-quiet" role="status">Actualizando los resultados…</p>
   } @else if (catalog.loading() && catalog.cards().length === 0) {
@@ -68,6 +69,13 @@
     <div class="cards" [attr.data-view]="view()">
       @for (card of catalog.cards(); track card.id) {
         <article class="card" [attr.data-item-id]="card.id">
+          <button
+            type="button"
+            class="open-card"
+            [attr.data-item-id]="card.id"
+            [attr.aria-label]="'Ver ficha de ' + shownTitle(card)"
+            (click)="openDetail(card)"
+          ></button>
           <div class="cover">
             @if (imageOf(card); as url) {
               <img [src]="url" alt="" (error)="coverFailed(card.id)" />
@@ -77,7 +85,7 @@
           </div>
           <div class="text">
             <div class="title-row">
-              <h2>{{ shownTitle(card) }}</h2>
+              <span class="card-title">{{ shownTitle(card) }}</span>
               <button
                 type="button"
                 class="favorite"
@@ -112,5 +120,65 @@
     @if (catalog.loading()) {
       <p class="status" role="status">Cargando la biblioteca…</p>
     }
+  }
+  </div>
+  @if (detailOpen()) {
+    <section class="detail" aria-label="Detalle de la ficha">
+      <div class="detail-toolbar">
+        <button type="button" class="detail-back" (click)="closeDetail()">Volver a la biblioteca</button>
+      </div>
+      @if (detailPhase() === 'loading') {
+        <p class="status" role="status">Cargando la ficha…</p>
+      } @else if (detailPhase() === 'error') {
+        <div class="status">
+          <p role="alert">{{ detailError() }}</p>
+          <button type="button" (click)="retryDetail()">Reintentar</button>
+        </div>
+      } @else if (detailItem(); as item) {
+        <div class="detail-body">
+          <div class="detail-cover">
+            @if (detailImage(); as url) {
+              <img [src]="url" alt="" (error)="detailCoverFailedNow()" />
+            } @else {
+              <app-icon [name]="library().icon" />
+            }
+          </div>
+          <div class="detail-fields">
+            <div class="title-row">
+              <h2 id="detail-heading">{{ shownTitle(item) }}</h2>
+              <button
+                type="button"
+                class="favorite"
+                [attr.aria-pressed]="item.favorite"
+                [attr.aria-label]="item.favorite ? 'Quitar de favoritos' : 'Marcar como favorita'"
+                [disabled]="catalog.pendingFavorites().has(item.id)"
+                (click)="toggleDetailFavorite()"
+              >
+                <app-icon name="favorite" [filled]="item.favorite" />
+              </button>
+            </div>
+            @if (item.artist.trim()) {
+              <p>{{ item.artist }}</p>
+            }
+            @if (item.album.trim()) {
+              <p>{{ item.album }}</p>
+            }
+            @if (item.genre.trim()) {
+              <p>Género: {{ item.genre }}</p>
+            }
+            @if (item.year !== null) {
+              <p>Año: {{ item.year }}</p>
+            }
+            @if (item.description.trim()) {
+              <p class="detail-description">{{ item.description }}</p>
+            }
+            @if (shownDuration(item); as duration) {
+              <p>Duración {{ duration }}</p>
+            }
+            <p class="file-status">{{ fileStatusText(item.fileStatus) }}</p>
+          </div>
+        </div>
+      }
+    </section>
   }
 </div>
