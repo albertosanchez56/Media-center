@@ -48,6 +48,36 @@ export interface LibraryDetail {
   favorite: boolean;
   cover: string | null;
   fileStatus: FileRecordStatus;
+  /** Claves presentes en `imported_snapshot`. Una clave ausente no se puede restaurar. */
+  imported: ImportedFields;
+}
+
+export interface ImportedFields {
+  title?: string;
+  artist?: string;
+  album?: string;
+  genre?: string;
+  year?: number | null;
+}
+
+export interface ItemUpdateRequest {
+  id: number;
+  library: LibraryId;
+  title: string;
+  artist: string;
+  album: string;
+  genre: string;
+  year: number | null;
+  baseTitle: string;
+  baseArtist: string;
+  baseAlbum: string;
+  baseGenre: string;
+  baseYear: number | null;
+}
+
+export interface ItemUpdateResult {
+  kind: 'saved' | 'conflict';
+  detail: LibraryDetail;
 }
 
 export interface DetailRequest {
@@ -59,4 +89,5 @@ export abstract class LibraryTransport {
   abstract list(request: LibraryListRequest): Promise<LibraryPage>;
   abstract setFavorite(request: FavoriteRequest): Promise<boolean>;
   abstract getItem(request: DetailRequest): Promise<LibraryDetail>;
+  abstract updateItem(request: ItemUpdateRequest): Promise<ItemUpdateResult>;
 }

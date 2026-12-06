@@ -17,15 +17,17 @@ import { ImportPanelComponent } from '../../import/import-panel.component';
 import { ImportSession } from '../../import/import-session';
 import { coverUrl, displayTitle, formatDuration } from '../../library/library-card';
 import { LibraryCatalog } from '../../library/library-catalog';
-import { FileRecordStatus, LibraryCard, LibraryDetail, LibraryTransport } from '../../library/library-transport';
+import { LibraryCard, LibraryDetail, LibraryTransport } from '../../library/library-transport';
+import { ItemDetailComponent } from '../item-detail/item-detail.component';
 import { Library, LibraryId } from '../../navigation/navigation';
+import { NavigationService } from '../../navigation/navigation.service';
 import { describeError } from '../../shared/describe-error';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import { IconComponent } from '../../shared/icon/icon.component';
 
 @Component({
   selector: 'app-library-view',
-  imports: [IconComponent, EmptyStateComponent, ImportPanelComponent],
+  imports: [IconComponent, EmptyStateComponent, ImportPanelComponent, ItemDetailComponent],
   templateUrl: './library-view.component.html',
   styleUrl: './library-view.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,7 +38,9 @@ export class LibraryViewComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly transport = inject(LibraryTransport);
+  private readonly navigation = inject(NavigationService);
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
+  private readonly detailView = viewChild(ItemDetailComponent);
   private observer: IntersectionObserver | null = null;
   private sentinelVisible = false;
   private wasLoading = false;
@@ -56,11 +60,11 @@ export class LibraryViewComponent {
   protected readonly detailPhase = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
   protected readonly detailItem = signal<LibraryDetail | null>(null);
   protected readonly detailError = signal<string | null>(null);
-  private detailCoverFailed = signal(false);
 
   readonly library = input.required<Library>();
 
   constructor() {
+    this.navigation.setLeaveGuard((next) => this.detailView()?.blockSection(next) ?? false);
     effect(() => {
       const library = this.library().id;
       const revision = this.session.libraryRevision();
@@ -113,6 +117,7 @@ export class LibraryViewComponent {
     });
 
     this.destroyRef.onDestroy(() => {
+      this.navigation.setLeaveGuard(null);
       this.observer?.disconnect();
       if (this.searchTimer !== null) {
         clearTimeout(this.searchTimer);
@@ -138,7 +143,6 @@ export class LibraryViewComponent {
       this.scrollOffset = this.scrollParent()?.scrollTop ?? 0;
     }
     this.openedFromId = card.id;
-    this.detailCoverFailed.set(false);
     this.detailOpen.set(true);
     void this.requestDetail(card.id);
   }
@@ -180,32 +184,32 @@ export class LibraryViewComponent {
     });
   }
 
-  protected detailImage(): string | null {
-    const item = this.detailItem();
-    if (item === null || this.detailCoverFailed()) {
-      return null;
+  protected onDetailSaved(detail: LibraryDetail): void {
+    const previous = this.detailItem();
+    this.detailItem.set(this.keepPendingFavorite(detail));
+    if (
+      previous !== null &&
+      (previous.title !== detail.title || previous.artist !== detail.artist || previous.album !== detail.album)
+    ) {
+      this.scrollOffset = 0;
+      this.catalog.reloadListed();
     }
-    return coverUrl(item.cover);
   }
 
-  protected detailCoverFailedNow(): void {
-    this.detailCoverFailed.set(true);
-  }
-
-  protected fileStatusText(status: FileRecordStatus): string {
-    switch (status) {
-      case 'available':
-        return 'Disponible según el registro. No se ha comprobado el disco al abrir la ficha.';
-      case 'missing':
-        return 'Marcado como no disponible. La ficha se conserva.';
-      case 'unknown':
-        return 'Estado no comprobado: el registro no tiene información del archivo principal.';
+  protected onDetailReconciled(detail: LibraryDetail): void {
+    const current = this.detailItem();
+    if (current === null || current.id !== detail.id) {
+      return;
     }
+    this.detailItem.set(this.keepPendingFavorite(detail));
   }
 
   @HostListener('document:keydown.escape', ['$event'])
   protected onEscape(event: Event): void {
     if (!this.detailOpen() || this.session.visible()) {
+      return;
+    }
+    if (this.detailView()?.interceptEscape(event)) {
       return;
     }
     const target = event.target;
@@ -321,6 +325,14 @@ export class LibraryViewComponent {
       },
       { injector: this.injector },
     );
+  }
+
+  private keepPendingFavorite(detail: LibraryDetail): LibraryDetail {
+    const current = this.detailItem();
+    if (current === null || current.id !== detail.id || !this.catalog.pendingFavorites().has(detail.id)) {
+      return detail;
+    }
+    return { ...detail, favorite: current.favorite };
   }
 
   private scrollParent(): HTMLElement | null {

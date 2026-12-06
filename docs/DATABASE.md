@@ -143,6 +143,8 @@ Ficha visible de una biblioteca.
 
 Campos que la persona puede editar: título, artista, álbum, género, año, descripción, favorito, preferencia visual e imágenes. Una relectura del archivo refresca el resto, incluida la duración.
 
+Desde F5.1, el editor guarda título, artista, álbum, género y año de esa ficha y de esa biblioteca. La escritura actualiza esas cinco columnas, `user_edited_fields` y `updated_at`. No reescribe `imported_snapshot`, no cambia `description`, `duration_ms`, `favorite`, `visual_preference` ni la biblioteca, y no escribe en `stored_files`. El JSON de `user_edited_fields` conserva su forma, `{}` o una lista de nombres, y conserva los nombres que el editor no conoce. Un campo distinto de su valor importado queda en esa lista. Si la instantánea no trae el campo y el valor guardado no está vacío, también queda. Restaurar un campo presente en la instantánea lo devuelve a ese valor y quita solo ese nombre. La descripción, la portada y la preferencia visual siguen fuera de este editor.
+
 Desde F4.3, marcar o desmarcar un favorito actualiza `favorite` y `updated_at` de esa ficha y de esa biblioteca. `user_edited_fields` permanece como estaba. La lectura de etiquetas escribe `favorite` a 0 al insertar una ficha nueva y no cambia el favorito de una ficha ya guardada. Una relectura posterior tiene que dejar el favorito igual. No hace falta una migración para eso.
 
 La biblioteca vive en la ficha. Dos fichas del mismo archivo pueden pertenecer a bibliotecas distintas.
@@ -358,6 +360,8 @@ F4.2 usa la misma lectura y añade un `LIKE` parametrizado, con `ESCAPE '\'`, so
 F4.3 añade `item.favorite` a esa lectura. Con el filtro activo, la consulta incluye el predicado fijo `AND item.favorite = 1`. La escritura es `UPDATE media_items SET favorite = ?1, updated_at = ?2 WHERE id = ?3 AND library = ?4`. Si no cambia exactamente una fila, la ficha no está en esa biblioteca. No se une `stored_files`: dos fichas del mismo archivo conservan favoritos distintos. No se añade un índice. La migración 1 sigue igual.
 
 F4.4 no cambia el listado. El detalle lee una ficha por `id` y `library`, la imagen con `selected = 1` y el `status` del `stored_files` unido por el vínculo `primary`. No consulta el disco, no escribe `stored_files`, `missing_since` ni `user_edited_fields`, y no muestra la ruta, el tamaño ni el hash. `available` se presenta como el valor del registro, no como una comprobación hecha al abrir. `missing` se presenta como una marca ya guardada y la ficha sigue abriéndose. Sin fila del archivo principal, la interfaz dice que el registro no tiene esa información. Escribir `missing` sigue siendo de F9.1. La migración 1 sigue igual.
+
+F5.1 no cambia el listado ni la migración. `library_update_item` lee la ficha dentro de una transacción `IMMEDIATE`, compara título, artista, álbum, género y año con los que tenía el borrador y, si coinciden, hace un solo `UPDATE` de esas columnas, `user_edited_fields` y `updated_at`. No une el disco y no modifica el archivo. Si esos cinco campos ya no coinciden, no escribe. `favorite` no entra en la comparación: marcarlo durante la edición no es un conflicto. `library_get_item` también devuelve los campos presentes en `imported_snapshot` para poder restaurarlos; la vista de lectura no los muestra. La migración 1 sigue igual.
 
 Para pintar la reproducción de una canción, cuando esa pantalla exista, la aplicación:
 

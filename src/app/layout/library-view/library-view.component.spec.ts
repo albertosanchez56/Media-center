@@ -6,6 +6,8 @@ import {
   DetailRequest,
   FavoriteRequest,
   FileRecordStatus,
+  ItemUpdateRequest,
+  ItemUpdateResult,
   LibraryCard,
   LibraryDetail,
   LibraryListRequest,
@@ -13,6 +15,7 @@ import {
   LibraryTransport,
 } from '../../library/library-transport';
 import { LIBRARIES } from '../../navigation/navigation';
+import { NavigationService } from '../../navigation/navigation.service';
 import { LibraryViewComponent } from './library-view.component';
 
 class FakeDialog extends FileDialog {
@@ -74,6 +77,26 @@ class FakeLibrary extends LibraryTransport {
     }
     return Promise.resolve(detailOf(request.id, 'available'));
   }
+
+  updateCalls: ItemUpdateRequest[] = [];
+  updateHandler: ((request: ItemUpdateRequest) => Promise<ItemUpdateResult>) | null = null;
+
+  updateItem(request: ItemUpdateRequest): Promise<ItemUpdateResult> {
+    this.updateCalls.push({ ...request });
+    if (this.updateHandler !== null) {
+      return this.updateHandler(request);
+    }
+    return Promise.resolve({
+      kind: 'saved',
+      detail: {
+        ...detailOf(request.id, 'available', request.title),
+        artist: request.artist,
+        album: request.album,
+        genre: request.genre,
+        year: request.year,
+      },
+    });
+  }
 }
 
 function detailOf(id: number, fileStatus: FileRecordStatus, title = 'Cancion'): LibraryDetail {
@@ -89,6 +112,13 @@ function detailOf(id: number, fileStatus: FileRecordStatus, title = 'Cancion'): 
     favorite: false,
     cover: id === 12 ? null : 'embedded/11.jpg',
     fileStatus,
+    imported: {
+      title,
+      artist: 'Artista',
+      album: 'Disco',
+      genre: `Genero ${id}`,
+      year: 1999,
+    },
   };
 }
 
@@ -578,5 +608,95 @@ describe('LibraryViewComponent', () => {
     await fixture.whenStable();
     expect(element.querySelector('.detail')).toBeNull();
     expect(element.querySelector('.cards')).not.toBeNull();
+  });
+
+  it('keeps the active search when the detail closes and reloads it after a title change', async () => {
+    library.page = { hasMore: false, items: [card(2, 'Cancion', 'embedded/2.jpg')] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const search = element.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = 'Cancion';
+    search.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 320));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('.detail-back')!.click();
+    await fixture.whenStable();
+    expect(element.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('Cancion');
+    expect(library.calls.at(-1)?.query).toBe('Cancion');
+
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(element.querySelector('.detail')).toBeNull();
+    expect(element.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('Cancion');
+    expect(library.calls.at(-1)?.query).toBe('Cancion');
+
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('.edit-card')!.click();
+    fixture.detectChanges();
+    const title = [...element.querySelectorAll('label')].find((label) => label.textContent?.includes('Título'))!
+      .querySelector('input') as HTMLInputElement;
+    title.value = 'Otra';
+    title.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const before = library.calls.length;
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.replace(/\s+/g, ' ').trim() === 'Guardar')!
+      .click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(library.updateCalls.at(-1)?.title).toBe('Otra');
+    expect(library.updateCalls.at(-1)?.baseTitle).toBe('Cancion');
+    expect(library.calls.length).toBeGreaterThan(before);
+    expect(library.calls.at(-1)?.query).toBe('Cancion');
+    expect(library.calls.at(-1)?.cursor).toBeNull();
+    expect(element.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('Cancion');
+  });
+
+  it('asks before discarding edits when changing library and then continues', async () => {
+    library.page = { hasMore: false, items: [card(2, 'Cancion', null)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const navigation = TestBed.inject(NavigationService);
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('.edit-card')!.click();
+    fixture.detectChanges();
+    const artist = [...element.querySelectorAll('label')].find((label) => label.textContent?.includes('Artista'))!
+      .querySelector('input') as HTMLInputElement;
+    artist.value = 'Nadie';
+    artist.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    navigation.select('video');
+    fixture.detectChanges();
+    expect(navigation.section()).toBe('music');
+    expect(element.textContent).toContain('Hay cambios sin guardar.');
+    expect(element.textContent).toContain('Seguir editando');
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.replace(/\s+/g, ' ').trim() === 'Seguir editando')!
+      .click();
+    fixture.detectChanges();
+    expect(artist.value).toBe('Nadie');
+
+    navigation.select('video');
+    fixture.detectChanges();
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.replace(/\s+/g, ' ').trim() === 'Descartar cambios y continuar')!
+      .click();
+    fixture.detectChanges();
+    expect(navigation.section()).toBe('video');
+    expect(library.updateCalls).toEqual([]);
+    fixture.componentRef.setInput('library', LIBRARIES[1]);
+    await fixture.whenStable();
+    expect(element.querySelector('.detail')).toBeNull();
+    expect(element.querySelector('h1')?.textContent).toContain('Vídeos');
   });
 });

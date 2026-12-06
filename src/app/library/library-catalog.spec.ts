@@ -38,6 +38,10 @@ class FakeLibrary extends LibraryTransport {
   getItem(_request: DetailRequest): Promise<LibraryDetail> {
     return Promise.reject('La ficha no está en esta biblioteca.');
   }
+
+  updateItem(): Promise<never> {
+    return Promise.reject('No se han podido guardar los cambios.');
+  }
 }
 
 function card(id: number, title: string, favorite = false): LibraryCard {

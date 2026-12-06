@@ -6,6 +6,9 @@
 
 pub mod commands;
 mod cover;
+mod edit;
+
+pub(crate) use edit::{ItemUpdateRequest, ItemUpdateResult, imported_from, update_item};
 
 pub(crate) use cover::respond;
 
@@ -64,6 +67,7 @@ pub struct LibraryDetail {
     pub favorite: bool,
     pub cover: Option<String>,
     pub file_status: FileRecordStatus,
+    pub imported: edit::ImportedFields,
 }
 
 const MAX_QUERY_CHARS: usize = 200;
@@ -127,7 +131,7 @@ pub fn get_item(db: &Database, library: &str, id: i64) -> Result<LibraryDetail, 
         .with_connection(|connection| match connection.query_row(
             "SELECT item.id, item.title, item.artist, item.album, item.genre, item.year,
                     item.description, item.duration_ms, item.favorite, cover.relative_path,
-                    file.status
+                    file.status, item.imported_snapshot
              FROM media_items AS item
              LEFT JOIN media_images AS cover
                ON cover.media_item_id = item.id AND cover.selected = 1
@@ -139,6 +143,7 @@ pub fn get_item(db: &Database, library: &str, id: i64) -> Result<LibraryDetail, 
             rusqlite::params![id, library],
             |row| {
                 let status: Option<String> = row.get(10)?;
+                let snapshot: String = row.get(11)?;
                 Ok(LibraryDetail {
                     id: row.get(0)?,
                     title: row.get(1)?,
@@ -155,6 +160,7 @@ pub fn get_item(db: &Database, library: &str, id: i64) -> Result<LibraryDetail, 
                         Some("missing") => FileRecordStatus::Missing,
                         _ => FileRecordStatus::Unknown,
                     },
+                    imported: imported_from(&snapshot),
                 })
             },
         ) {
@@ -166,7 +172,7 @@ pub fn get_item(db: &Database, library: &str, id: i64) -> Result<LibraryDetail, 
     found.ok_or_else(|| "La ficha no está en esta biblioteca.".to_string())
 }
 
-fn now_iso() -> String {
+pub(crate) fn now_iso() -> String {
     let millis = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|duration| duration.as_millis())

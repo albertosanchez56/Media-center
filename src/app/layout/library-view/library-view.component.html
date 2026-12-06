@@ -123,62 +123,17 @@
   }
   </div>
   @if (detailOpen()) {
-    <section class="detail" aria-label="Detalle de la ficha">
-      <div class="detail-toolbar">
-        <button type="button" class="detail-back" (click)="closeDetail()">Volver a la biblioteca</button>
-      </div>
-      @if (detailPhase() === 'loading') {
-        <p class="status" role="status">Cargando la ficha…</p>
-      } @else if (detailPhase() === 'error') {
-        <div class="status">
-          <p role="alert">{{ detailError() }}</p>
-          <button type="button" (click)="retryDetail()">Reintentar</button>
-        </div>
-      } @else if (detailItem(); as item) {
-        <div class="detail-body">
-          <div class="detail-cover">
-            @if (detailImage(); as url) {
-              <img [src]="url" alt="" (error)="detailCoverFailedNow()" />
-            } @else {
-              <app-icon [name]="library().icon" />
-            }
-          </div>
-          <div class="detail-fields">
-            <div class="title-row">
-              <h2 id="detail-heading">{{ shownTitle(item) }}</h2>
-              <button
-                type="button"
-                class="favorite"
-                [attr.aria-pressed]="item.favorite"
-                [attr.aria-label]="item.favorite ? 'Quitar de favoritos' : 'Marcar como favorita'"
-                [disabled]="catalog.pendingFavorites().has(item.id)"
-                (click)="toggleDetailFavorite()"
-              >
-                <app-icon name="favorite" [filled]="item.favorite" />
-              </button>
-            </div>
-            @if (item.artist.trim()) {
-              <p>{{ item.artist }}</p>
-            }
-            @if (item.album.trim()) {
-              <p>{{ item.album }}</p>
-            }
-            @if (item.genre.trim()) {
-              <p>Género: {{ item.genre }}</p>
-            }
-            @if (item.year !== null) {
-              <p>Año: {{ item.year }}</p>
-            }
-            @if (item.description.trim()) {
-              <p class="detail-description">{{ item.description }}</p>
-            }
-            @if (shownDuration(item); as duration) {
-              <p>Duración {{ duration }}</p>
-            }
-            <p class="file-status">{{ fileStatusText(item.fileStatus) }}</p>
-          </div>
-        </div>
-      }
-    </section>
+    <app-item-detail
+      [phase]="detailPhase()"
+      [item]="detailItem()"
+      [error]="detailError()"
+      [library]="library()"
+      [favoritePending]="catalog.pendingFavorites().has(detailItem()?.id ?? -1)"
+      (closed)="closeDetail()"
+      (retry)="retryDetail()"
+      (favoriteToggle)="toggleDetailFavorite()"
+      (saved)="onDetailSaved($event)"
+      (reconciled)="onDetailReconciled($event)"
+    />
   }
 </div>

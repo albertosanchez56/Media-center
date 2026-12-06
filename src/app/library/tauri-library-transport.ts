@@ -3,6 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import {
   DetailRequest,
   FavoriteRequest,
+  ItemUpdateRequest,
+  ItemUpdateResult,
   LibraryDetail,
   LibraryListRequest,
   LibraryPage,
@@ -21,5 +23,9 @@ export class TauriLibraryTransport extends LibraryTransport {
 
   getItem(request: DetailRequest): Promise<LibraryDetail> {
     return invoke<LibraryDetail>('library_get_item', { request });
+  }
+
+  updateItem(request: ItemUpdateRequest): Promise<ItemUpdateResult> {
+    return invoke<ItemUpdateResult>('library_update_item', { request });
   }
 }

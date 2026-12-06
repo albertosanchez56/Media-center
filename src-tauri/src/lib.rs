@@ -35,6 +35,7 @@ pub fn run() {
             library::commands::library_list,
             library::commands::library_set_favorite,
             library::commands::library_get_item,
+            library::commands::library_update_item,
             engine::commands::engine_open,
             engine::commands::engine_stop,
             engine::commands::engine_set_pause,
@@ -62,6 +63,7 @@ pub fn run() {
         library::commands::library_list,
         library::commands::library_set_favorite,
         library::commands::library_get_item,
+        library::commands::library_update_item,
     ]);
 
     let app = builder

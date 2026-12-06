@@ -96,6 +96,10 @@ export class LibraryCatalog {
     );
   }
 
+  reloadListed(): void {
+    this.reload();
+  }
+
   retry(): void {
     const library = this.libraryId;
     if (library === null || this.loading()) {

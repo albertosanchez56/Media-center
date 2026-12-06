@@ -23,4 +23,13 @@ describe('NavigationService', () => {
     service.select('diagnostics');
     expect(service.currentLibrary()).toBeNull();
   });
+
+  it('should stay on the current section when a leave guard blocks the change', () => {
+    service.setLeaveGuard(() => true);
+    service.select('movie');
+    expect(service.section()).toBe('music');
+    service.setLeaveGuard(null);
+    service.select('movie');
+    expect(service.section()).toBe('movie');
+  });
 });

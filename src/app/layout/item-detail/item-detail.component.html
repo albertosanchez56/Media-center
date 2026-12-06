@@ -1,0 +1,142 @@
+<section class="detail" aria-label="Detalle de la ficha">
+  <div class="detail-toolbar">
+    <button type="button" class="detail-back" (click)="back()">Volver a la biblioteca</button>
+  </div>
+  @if (prompt()) {
+    <div class="leave-prompt" role="alertdialog" aria-label="Cambios sin guardar">
+      <p>Hay cambios sin guardar.</p>
+      <div class="editor-actions">
+        <button type="button" (click)="keepEditing()">Seguir editando</button>
+        <button type="button" (click)="discardAndContinue()">Descartar cambios y continuar</button>
+      </div>
+    </div>
+  }
+  @if (phase() === 'loading') {
+    <p class="status" role="status">Cargando la ficha…</p>
+  } @else if (phase() === 'error') {
+    <div class="status">
+      <p role="alert">{{ error() }}</p>
+      <button type="button" (click)="retry.emit()">Reintentar</button>
+    </div>
+  } @else if (item(); as item) {
+    <div class="detail-body">
+      <div class="detail-cover">
+        @if (image(); as url) {
+          <img [src]="url" alt="" (error)="coverFailedNow()" />
+        } @else {
+          <app-icon [name]="library().icon" />
+        }
+      </div>
+      <div class="detail-fields">
+        @if (editing()) {
+          <div class="title-row">
+            <h2 id="detail-heading">Editar ficha</h2>
+            <button
+              type="button"
+              class="favorite"
+              [attr.aria-pressed]="item.favorite"
+              [attr.aria-label]="item.favorite ? 'Quitar de favoritos' : 'Marcar como favorita'"
+              [disabled]="favoritePending() || saving()"
+              (click)="favoriteToggle.emit()"
+            >
+              <app-icon name="favorite" [filled]="item.favorite" />
+            </button>
+          </div>
+          <label>
+            Título
+            <input [value]="title()" [disabled]="saving() || prompt() !== null" (input)="title.set(read($event))" />
+            @if (canRestore('title')) {
+              <button type="button" [disabled]="saving() || prompt() !== null" (click)="restore('title')">
+                Restaurar título
+              </button>
+            }
+          </label>
+          <label>
+            Artista
+            <input [value]="artist()" [disabled]="saving() || prompt() !== null" (input)="artist.set(read($event))" />
+            @if (canRestore('artist')) {
+              <button type="button" [disabled]="saving() || prompt() !== null" (click)="restore('artist')">
+                Restaurar artista
+              </button>
+            }
+          </label>
+          <label>
+            Álbum
+            <input [value]="album()" [disabled]="saving() || prompt() !== null" (input)="album.set(read($event))" />
+            @if (canRestore('album')) {
+              <button type="button" [disabled]="saving() || prompt() !== null" (click)="restore('album')">
+                Restaurar álbum
+              </button>
+            }
+          </label>
+          <label>
+            Género
+            <input [value]="genre()" [disabled]="saving() || prompt() !== null" (input)="genre.set(read($event))" />
+            @if (canRestore('genre')) {
+              <button type="button" [disabled]="saving() || prompt() !== null" (click)="restore('genre')">
+                Restaurar género
+              </button>
+            }
+          </label>
+          <label>
+            Año
+            <input
+              inputmode="numeric"
+              [value]="year()"
+              [disabled]="saving() || prompt() !== null"
+              (input)="year.set(read($event))"
+            />
+            @if (canRestore('year')) {
+              <button type="button" [disabled]="saving() || prompt() !== null" (click)="restore('year')">
+                Restaurar año
+              </button>
+            }
+          </label>
+          @if (saveError(); as message) {
+            <p class="save-error" role="alert">{{ message }}</p>
+          }
+          <div class="editor-actions">
+            <button type="button" [disabled]="saving() || prompt() !== null" (click)="cancelEdit()">Cancelar</button>
+            <button type="button" [disabled]="saving() || prompt() !== null || !dirty()" (click)="save()">
+              {{ saving() ? 'Guardando…' : 'Guardar' }}
+            </button>
+          </div>
+        } @else {
+          <div class="title-row">
+            <h2 id="detail-heading">{{ shownTitle(item) }}</h2>
+            <button
+              type="button"
+              class="favorite"
+              [attr.aria-pressed]="item.favorite"
+              [attr.aria-label]="item.favorite ? 'Quitar de favoritos' : 'Marcar como favorita'"
+              [disabled]="favoritePending()"
+              (click)="favoriteToggle.emit()"
+            >
+              <app-icon name="favorite" [filled]="item.favorite" />
+            </button>
+          </div>
+          @if (item.artist.trim()) {
+            <p>{{ item.artist }}</p>
+          }
+          @if (item.album.trim()) {
+            <p>{{ item.album }}</p>
+          }
+          @if (item.genre.trim()) {
+            <p>Género: {{ item.genre }}</p>
+          }
+          @if (item.year !== null) {
+            <p>Año: {{ item.year }}</p>
+          }
+          <button type="button" class="edit-card" (click)="edit()">Editar</button>
+        }
+        @if (item.description.trim()) {
+          <p class="detail-description">{{ item.description }}</p>
+        }
+        @if (shownDuration(item); as duration) {
+          <p>Duración {{ duration }}</p>
+        }
+        <p class="file-status">{{ fileStatusText(item.fileStatus) }}</p>
+      </div>
+    </div>
+  }
+</section>
