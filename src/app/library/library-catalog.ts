@@ -100,6 +100,10 @@ export class LibraryCatalog {
     this.reload();
   }
 
+  replaceCover(id: number, cover: string | null): void {
+    this.cards.update((cards) => cards.map((card) => (card.id === id ? { ...card, cover } : card)));
+  }
+
   retry(): void {
     const library = this.libraryId;
     if (library === null || this.loading()) {

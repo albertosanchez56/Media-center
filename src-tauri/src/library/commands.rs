@@ -6,8 +6,9 @@ use tauri::{AppHandle, Manager};
 use crate::db::Database;
 
 use super::{
-    ItemUpdateRequest, ItemUpdateResult, LibraryCursor, LibraryDetail, LibraryPage, get_item,
-    list_library, set_favorite, update_item,
+    CoverUpdateResult, ItemUpdateRequest, ItemUpdateResult, LibraryCursor, LibraryDetail, LibraryPage,
+    RestoreCoverRequest, SetCoverRequest, get_item, list_library, restore_cover, set_cover, set_favorite,
+    update_item,
 };
 
 #[derive(Debug, Deserialize)]
@@ -63,6 +64,28 @@ pub fn library_set_favorite(app: AppHandle, request: FavoriteRequest) -> Result<
 pub fn library_get_item(app: AppHandle, request: DetailRequest) -> Result<LibraryDetail, String> {
     let database = app.state::<Database>();
     get_item(database.inner(), &request.library, request.id)
+}
+
+#[tauri::command]
+pub fn library_set_cover(app: AppHandle, request: SetCoverRequest) -> Result<CoverUpdateResult, String> {
+    let database = app.state::<Database>();
+    set_cover(database.inner(), &image_dir(&app)?, &request)
+}
+
+#[tauri::command]
+pub fn library_restore_cover(
+    app: AppHandle,
+    request: RestoreCoverRequest,
+) -> Result<CoverUpdateResult, String> {
+    let database = app.state::<Database>();
+    restore_cover(database.inner(), &image_dir(&app)?, &request)
+}
+
+fn image_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    let local = app.path().app_local_data_dir().map_err(|error| {
+        format!("No se ha podido resolver la carpeta de la aplicación: {error}")
+    })?;
+    Ok(crate::storage::InternalPaths::from_app_local_data(local).images)
 }
 
 #[tauri::command]

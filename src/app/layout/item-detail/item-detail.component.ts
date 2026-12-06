@@ -9,8 +9,11 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { FileDialog } from '../../import/file-dialog';
 import { coverUrl, displayTitle, formatDuration } from '../../library/library-card';
 import {
+  CoverChangeRequest,
+  CoverUpdateResult,
   FileRecordStatus,
   ImportedFields,
   ItemUpdateRequest,
@@ -41,11 +44,14 @@ type LeavePrompt = 'close' | 'section';
 })
 export class ItemDetailComponent {
   private readonly transport = inject(LibraryTransport);
+  private readonly dialogs = inject(FileDialog);
   private readonly navigation = inject(NavigationService);
   private readonly destroyRef = inject(DestroyRef);
   private alive = true;
   private seenId: number | null = null;
+  private seenCover: string | null = null;
   private requestToken = 0;
+  private coverToken = 0;
 
   readonly phase = input.required<'idle' | 'loading' | 'ready' | 'error'>();
   readonly item = input<LibraryDetail | null>(null);
@@ -58,11 +64,14 @@ export class ItemDetailComponent {
   readonly favoriteToggle = output<void>();
   readonly saved = output<LibraryDetail>();
   readonly reconciled = output<LibraryDetail>();
+  readonly coverChanged = output<LibraryDetail>();
 
   protected readonly editing = signal(false);
   protected readonly saving = signal(false);
+  protected readonly coverBusy = signal(false);
   protected readonly prompt = signal<LeavePrompt | null>(null);
   protected readonly saveError = signal<string | null>(null);
+  protected readonly coverError = signal<string | null>(null);
   protected readonly title = signal('');
   protected readonly artist = signal('');
   protected readonly album = signal('');
@@ -78,19 +87,27 @@ export class ItemDetailComponent {
       this.alive = false;
     });
     effect(() => {
-      const id = this.item()?.id ?? null;
+      const current = this.item();
+      const id = current?.id ?? null;
+      const cover = current?.cover ?? null;
       if (id !== this.seenId) {
         this.seenId = id;
+        this.seenCover = cover;
         untracked(() => {
           this.coverFailed.set(false);
           this.stopEditing();
+        });
+      } else if (cover !== this.seenCover) {
+        this.seenCover = cover;
+        untracked(() => {
+          this.coverFailed.set(false);
         });
       }
     });
   }
 
   blockSection(next: Section): boolean {
-    if (this.saving()) {
+    if (this.saving() || this.coverBusy()) {
       return true;
     }
     if (!this.hasPendingChanges()) {
@@ -107,7 +124,7 @@ export class ItemDetailComponent {
       this.keepEditing();
       return true;
     }
-    if (this.saving()) {
+    if (this.saving() || this.coverBusy()) {
       event.preventDefault();
       return true;
     }
@@ -121,7 +138,7 @@ export class ItemDetailComponent {
   }
 
   protected back(): void {
-    if (this.saving()) {
+    if (this.saving() || this.coverBusy()) {
       return;
     }
     if (this.prompt() !== null) {
@@ -137,7 +154,7 @@ export class ItemDetailComponent {
 
   protected edit(): void {
     const item = this.item();
-    if (item === null || this.saving()) {
+    if (item === null || this.saving() || this.coverBusy()) {
       return;
     }
     this.title.set(item.title);
@@ -198,6 +215,55 @@ export class ItemDetailComponent {
 
   protected canRestore(field: 'title' | 'artist' | 'album' | 'genre' | 'year'): boolean {
     return Object.prototype.hasOwnProperty.call(this.importedFields(), field);
+  }
+
+  protected canRestoreCover(item: LibraryDetail): boolean {
+    return item.hasEmbeddedCover && item.selectedCoverSource !== null && item.selectedCoverSource !== 'embedded';
+  }
+
+  protected chooseCover(): void {
+    const item = this.item();
+    if (item === null || this.editing() || this.coverBusy() || this.saving()) {
+      return;
+    }
+    void this.dialogs.openImage().then(
+      (path) => {
+        const current = this.item();
+        if (!this.alive || path === null || current === null || current.id !== item.id || this.editing()) {
+          return;
+        }
+        this.applyCover(
+          this.transport.setCover({
+            id: current.id,
+            library: this.library().id,
+            path,
+            baseCover: current.cover,
+            baseCoverSource: current.selectedCoverSource,
+          }),
+          current.id,
+        );
+      },
+      (error: unknown) => {
+        if (!this.alive || this.editing()) {
+          return;
+        }
+        this.coverError.set(describeError(error));
+      },
+    );
+  }
+
+  protected restoreCover(): void {
+    const item = this.item();
+    if (item === null || this.editing() || this.coverBusy() || this.saving() || !this.canRestoreCover(item)) {
+      return;
+    }
+    const request: CoverChangeRequest = {
+      id: item.id,
+      library: this.library().id,
+      baseCover: item.cover,
+      baseCoverSource: item.selectedCoverSource,
+    };
+    this.applyCover(this.transport.restoreCover(request), item.id);
   }
 
   protected dirty(): boolean {
@@ -346,6 +412,38 @@ export class ItemDetailComponent {
       case 'genre':
         return this.genre;
     }
+  }
+
+  private applyCover(pending: Promise<CoverUpdateResult>, id: number): void {
+    this.coverToken += 1;
+    const token = this.coverToken;
+    this.coverBusy.set(true);
+    this.coverError.set(null);
+    void pending.then(
+      (result) => {
+        if (!this.alive || token !== this.coverToken) {
+          return;
+        }
+        this.coverBusy.set(false);
+        if (this.item()?.id !== id) {
+          return;
+        }
+        if (result.kind === 'conflict') {
+          this.coverError.set('La portada de la ficha cambió. No se ha guardado la imagen.');
+        }
+        this.coverChanged.emit(result.detail);
+      },
+      (error: unknown) => {
+        if (!this.alive || token !== this.coverToken) {
+          return;
+        }
+        this.coverBusy.set(false);
+        if (this.item()?.id !== id) {
+          return;
+        }
+        this.coverError.set(describeError(error));
+      },
+    );
   }
 
   private stopEditing(): void {

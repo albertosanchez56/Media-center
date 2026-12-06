@@ -36,6 +36,8 @@ export interface FavoriteRequest {
 /** Estado ya guardado del archivo principal. No es una comprobación del disco. */
 export type FileRecordStatus = 'available' | 'missing' | 'unknown';
 
+export type CoverSource = 'embedded' | 'user' | 'download';
+
 export interface LibraryDetail {
   id: number;
   title: string;
@@ -47,9 +49,27 @@ export interface LibraryDetail {
   durationMs: number | null;
   favorite: boolean;
   cover: string | null;
+  selectedCoverSource: CoverSource | null;
+  hasEmbeddedCover: boolean;
   fileStatus: FileRecordStatus;
   /** Claves presentes en `imported_snapshot`. Una clave ausente no se puede restaurar. */
   imported: ImportedFields;
+}
+
+export interface CoverChangeRequest {
+  id: number;
+  library: LibraryId;
+  baseCover: string | null;
+  baseCoverSource: CoverSource | null;
+}
+
+export interface SetCoverRequest extends CoverChangeRequest {
+  path: string;
+}
+
+export interface CoverUpdateResult {
+  kind: 'saved' | 'conflict';
+  detail: LibraryDetail;
 }
 
 export interface ImportedFields {
@@ -90,4 +110,6 @@ export abstract class LibraryTransport {
   abstract setFavorite(request: FavoriteRequest): Promise<boolean>;
   abstract getItem(request: DetailRequest): Promise<LibraryDetail>;
   abstract updateItem(request: ItemUpdateRequest): Promise<ItemUpdateResult>;
+  abstract setCover(request: SetCoverRequest): Promise<CoverUpdateResult>;
+  abstract restoreCover(request: CoverChangeRequest): Promise<CoverUpdateResult>;
 }

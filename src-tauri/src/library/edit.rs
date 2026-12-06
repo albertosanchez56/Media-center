@@ -73,6 +73,8 @@ struct StoredCard {
     snapshot: String,
     edited: String,
     cover: Option<String>,
+    cover_source: Option<super::CoverSource>,
+    has_embedded_cover: bool,
     file_status: FileRecordStatus,
 }
 
@@ -206,9 +208,15 @@ fn detail_from(
         duration_ms: stored.duration_ms,
         favorite: stored.favorite,
         cover: stored.cover.clone(),
+        selected_cover_source: stored.cover_source,
+        has_embedded_cover: stored.has_embedded_cover,
         file_status: stored.file_status.clone(),
         imported: imported_from(&stored.snapshot),
     }
+}
+
+fn source_of(value: Option<String>) -> rusqlite::Result<Option<super::CoverSource>> {
+    super::cover_source_from(value).map_err(|_| rusqlite::Error::InvalidColumnName("source".into()))
 }
 
 fn load_card(
@@ -221,7 +229,11 @@ fn load_card(
             "SELECT item.title, item.artist, item.album, item.genre, item.year,
                     item.description, item.duration_ms, item.favorite,
                     item.imported_snapshot, item.user_edited_fields,
-                    cover.relative_path, file.status
+                    cover.relative_path, cover.source, file.status,
+                    EXISTS (
+                        SELECT 1 FROM media_images AS embedded
+                        WHERE embedded.media_item_id = item.id AND embedded.source = 'embedded'
+                    )
              FROM media_items AS item
              LEFT JOIN media_images AS cover
                ON cover.media_item_id = item.id AND cover.selected = 1
@@ -232,7 +244,9 @@ fn load_card(
              WHERE item.id = ?1 AND item.library = ?2",
             params![id, library],
             |row| {
-                let status: Option<String> = row.get(11)?;
+                let source: Option<String> = row.get(11)?;
+                let status: Option<String> = row.get(12)?;
+                let embedded: i64 = row.get(13)?;
                 Ok(StoredCard {
                     title: row.get(0)?,
                     artist: row.get(1)?,
@@ -245,6 +259,8 @@ fn load_card(
                     snapshot: row.get(8)?,
                     edited: row.get(9)?,
                     cover: row.get(10)?,
+                    cover_source: source_of(source)?,
+                    has_embedded_cover: embedded != 0,
                     file_status: match status.as_deref() {
                         Some("available") => FileRecordStatus::Available,
                         Some("missing") => FileRecordStatus::Missing,

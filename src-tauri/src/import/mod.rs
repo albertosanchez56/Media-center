@@ -26,7 +26,7 @@ use crate::storage::{self, Confirmation, ManagedFolderState};
 use crate::tags::{self, CardDraft};
 
 pub use commands::ImportRuntime;
-pub(crate) use covers::{delete_if_unreferenced, store_named};
+pub(crate) use covers::{delete_if_unreferenced, readable_image, store_named, store_user};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {

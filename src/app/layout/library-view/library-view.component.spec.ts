@@ -3,6 +3,8 @@ import { FileDialog } from '../../import/file-dialog';
 import { ImportTransport } from '../../import/import-transport';
 import { ImportSession } from '../../import/import-session';
 import {
+  CoverChangeRequest,
+  CoverUpdateResult,
   DetailRequest,
   FavoriteRequest,
   FileRecordStatus,
@@ -13,6 +15,7 @@ import {
   LibraryListRequest,
   LibraryPage,
   LibraryTransport,
+  SetCoverRequest,
 } from '../../library/library-transport';
 import { LIBRARIES } from '../../navigation/navigation';
 import { NavigationService } from '../../navigation/navigation.service';
@@ -31,6 +34,12 @@ class FakeDialog extends FileDialog {
 
   openFile(): Promise<string | string[] | null> {
     return Promise.resolve(null);
+  }
+
+  image: string | null = 'C:\\portada.png';
+
+  openImage(): Promise<string | null> {
+    return Promise.resolve(this.image);
   }
 }
 
@@ -97,6 +106,36 @@ class FakeLibrary extends LibraryTransport {
       },
     });
   }
+
+  coverResult: CoverUpdateResult | null = null;
+
+  setCover(request: SetCoverRequest): Promise<CoverUpdateResult> {
+    return Promise.resolve(
+      this.coverResult ?? {
+        kind: 'saved',
+        detail: {
+          ...detailOf(request.id, 'available'),
+          cover: 'user/nueva.png',
+          selectedCoverSource: 'user',
+          hasEmbeddedCover: true,
+        },
+      },
+    );
+  }
+
+  restoreCover(request: CoverChangeRequest): Promise<CoverUpdateResult> {
+    return Promise.resolve(
+      this.coverResult ?? {
+        kind: 'saved',
+        detail: {
+          ...detailOf(request.id, 'available'),
+          cover: 'embedded/11.jpg',
+          selectedCoverSource: 'embedded',
+          hasEmbeddedCover: true,
+        },
+      },
+    );
+  }
 }
 
 function detailOf(id: number, fileStatus: FileRecordStatus, title = 'Cancion'): LibraryDetail {
@@ -111,6 +150,8 @@ function detailOf(id: number, fileStatus: FileRecordStatus, title = 'Cancion'): 
     durationMs: 1000,
     favorite: false,
     cover: id === 12 ? null : 'embedded/11.jpg',
+    selectedCoverSource: id === 12 ? null : 'embedded',
+    hasEmbeddedCover: id !== 12,
     fileStatus,
     imported: {
       title,
@@ -698,5 +739,34 @@ describe('LibraryViewComponent', () => {
     await fixture.whenStable();
     expect(element.querySelector('.detail')).toBeNull();
     expect(element.querySelector('h1')?.textContent).toContain('Vídeos');
+  });
+
+  it('updates the grid and the list when the cover changes without another query', async () => {
+    library.page = { hasMore: false, items: [card(2, 'Cancion', 'embedded/2.jpg'), card(3, 'Otra', 'embedded/3.jpg')] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const before = library.calls.length;
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.replace(/\s+/g, ' ').trim() === 'Elegir portada')!
+      .click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(library.calls.length).toBe(before);
+    expect(element.querySelector('article img')?.getAttribute('src')).toBe('http://cover.localhost/user/nueva.png');
+    expect(element.querySelectorAll('article')[1].querySelector('img')?.getAttribute('src')).toBe(
+      'http://cover.localhost/embedded/3.jpg',
+    );
+    expect(element.querySelector('.detail-cover img')?.getAttribute('src')).toBe('http://cover.localhost/user/nueva.png');
+
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.includes('Lista'))!.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.cards')?.getAttribute('data-view')).toBe('list');
+    expect(element.querySelector('article img')?.getAttribute('src')).toBe('http://cover.localhost/user/nueva.png');
+    expect(library.calls.length).toBe(before);
   });
 });

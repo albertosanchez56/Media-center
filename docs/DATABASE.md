@@ -187,6 +187,8 @@ Al importar, la portada incrustada se copia a la carpeta de imágenes y se regis
 
 Cada ficha tiene sus propias filas. Personalizar una ficha no cambia las imágenes de otra ficha del mismo archivo físico.
 
+F5.2 escribe la copia elegida en `user/` con `source = user` y `selected = 1`, y deja la fila `embedded` con `selected = 0`. No reutiliza los bytes de otra imagen ni sobrescribe un archivo existente. Admite JPEG, PNG, GIF y BMP. Rechaza más de 8 MiB antes de leer el archivo, y limita el lado a 8192 px y el área a 16 777 216 px según la cabecera. No descodifica los píxeles: una cabecera coherente con datos dañados puede aceptarse, y la interfaz muestra entonces el icono de la biblioteca. TIFF sigue admitiéndose solo al importar. Si la transacción no se confirma, se borra solo el archivo nuevo cuando ninguna fila lo referencia. Tras confirmar, se borran las imágenes `user` anteriores de esa ficha que ya no tengan fila. No se tocan las filas `embedded` ni `download` de otras fichas. Restaurar selecciona la fila `embedded` y conserva la fila `user`.
+
 Borrado del archivo de imagen:
 
 1. Se confirma en SQLite la retirada de la fila, o de la ficha que la arrastra en cascada.

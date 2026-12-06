@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import {
+  CoverChangeRequest,
+  CoverUpdateResult,
   DetailRequest,
   FavoriteRequest,
   ItemUpdateRequest,
@@ -9,6 +11,7 @@ import {
   LibraryListRequest,
   LibraryPage,
   LibraryTransport,
+  SetCoverRequest,
 } from './library-transport';
 
 @Injectable({ providedIn: 'root' })
@@ -27,5 +30,13 @@ export class TauriLibraryTransport extends LibraryTransport {
 
   updateItem(request: ItemUpdateRequest): Promise<ItemUpdateResult> {
     return invoke<ItemUpdateResult>('library_update_item', { request });
+  }
+
+  setCover(request: SetCoverRequest): Promise<CoverUpdateResult> {
+    return invoke<CoverUpdateResult>('library_set_cover', { request });
+  }
+
+  restoreCover(request: CoverChangeRequest): Promise<CoverUpdateResult> {
+    return invoke<CoverUpdateResult>('library_restore_cover', { request });
   }
 }

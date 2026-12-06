@@ -204,6 +204,23 @@ export class LibraryViewComponent {
     this.detailItem.set(this.keepPendingFavorite(detail));
   }
 
+  protected onCoverChanged(detail: LibraryDetail): void {
+    const current = this.detailItem();
+    if (current === null || current.id !== detail.id) {
+      return;
+    }
+    this.detailItem.set(this.keepPendingFavorite(detail));
+    this.catalog.replaceCover(detail.id, detail.cover);
+    this.failedCovers.update((failed) => {
+      if (!failed.has(detail.id)) {
+        return failed;
+      }
+      const next = new Set(failed);
+      next.delete(detail.id);
+      return next;
+    });
+  }
+
   @HostListener('document:keydown.escape', ['$event'])
   protected onEscape(event: Event): void {
     if (!this.detailOpen() || this.session.visible()) {

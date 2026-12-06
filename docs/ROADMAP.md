@@ -267,9 +267,9 @@ Objetivo: corregir la información de la ficha sin tocar el archivo.
 
 ### F5.2 Sustituir portada o póster
 
-- **Estado:** bloqueada
+- **Estado:** hecha el 2026-12-06
 - **Depende de:** F5.1
-- **Descripción:** Elegir una imagen nueva para una canción, un vídeo o una película.
+- **Descripción:** En modo lectura, las tres bibliotecas pueden elegir una imagen nueva para esa ficha o restaurar la incrustada. Mientras se editan título, artista, álbum, género o año, esas acciones no están. `library_set_cover` admite JPEG, PNG, GIF y BMP. Comprueba la firma y la cabecera, rechaza más de 8 MiB antes de leer el archivo, y limita el lado a 8192 px y el área a 16 777 216 px. No descodifica el mapa de bits: una cabecera coherente con píxeles dañados puede pasar y WebView2 muestra entonces el icono de la biblioteca. La copia se escribe en `images/user/` sin sobrescribir. Una transacción `IMMEDIATE` compara la portada de partida y, si coincide, deselecciona la imagen actual, inserta la fila `user` seleccionada y deja una sola seleccionada. La fila `embedded` permanece. Si la portada cambió, no se escribe y se borra el archivo nuevo si nadie lo referencia. Tras confirmar, se borran las copias `user` anteriores de esa ficha que ya no tengan fila. `library_restore_cover` solo aparece si hay una incrustada y hay otra imagen seleccionada. Vuelve a seleccionar la fila `embedded` si su archivo sigue dentro de la carpeta de imágenes y no es un enlace ni un punto de unión, y no borra la fila `user`. Si la incrustada ya está seleccionada, no cambia filas. Cancelar el diálogo no llama a Rust. Los comandos no actualizan `media_items`, así que un borrador de texto no entra en conflicto con la portada. No cambian `imported_snapshot`, `user_edited_fields` ni la migración 1. No se añade alcance de disco ni `asset:`. `library_select_image` no cambia de contrato. TIFF sigue admitiéndose al importar y WebP sigue rechazándose. El listado actualiza la imagen de esa ficha en lista y en cuadrícula sin volver a pedir la página. Otra ficha del mismo archivo no cambia. El archivo multimedia no se modifica. No empieza F5.3.
 - **Criterios de aceptación:**
   - La imagen nueva se guarda en la carpeta de imágenes, pertenece a esa ficha y pasa a ser la seleccionada.
   - La portada extraída sigue existiendo como imagen no seleccionada.
@@ -280,9 +280,9 @@ Objetivo: corregir la información de la ficha sin tocar el archivo.
 
 - **Estado:** bloqueada
 - **Depende de:** F5.1
-- **Descripción:** Editar descripción y póster de vídeos y películas.
+- **Descripción:** Editar la descripción de un vídeo o una película. El póster de esas fichas se elige y se restaura con F5.2.
 - **Criterios de aceptación:**
-  - La descripción y el póster se conservan en SQLite y en disco, asociados a esa ficha.
+  - La descripción se conserva en SQLite, asociada a esa ficha.
   - Una canción no exige descripción para poderse guardar.
 
 ## Fase 6 — Playlists
@@ -632,7 +632,7 @@ Podrán entrar en una hoja de ruta posterior cuando se decida abordarlas.
 
 1. La documentación de planificación queda en F0.1, F0.2, F0.3 y F0.4. El esquema inicial está aprobado y la migración 1 ya está creada.
 2. La fase 1 está hecha: ventana, puente, armazón e integración de libmpv dentro del proceso (DC-17).
-3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. F4.2 filtra esa biblioteca por título, artista o álbum. F4.3 marca favoritos y filtra la biblioteca activa por ellos. F4.4 abre la ficha y muestra sus datos, su imagen y el estado ya registrado del archivo, sin comprobar el disco. F5.1 edita título, artista, álbum, género y año de la ficha sin tocar el archivo. La portada sigue en F5.2 y la descripción en F5.3. La detección de archivos ausentes sigue en F9.1. La escritura de etiquetas sigue en DP-11.
+3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. F4.2 filtra esa biblioteca por título, artista o álbum. F4.3 marca favoritos y filtra la biblioteca activa por ellos. F4.4 abre la ficha y muestra sus datos, su imagen y el estado ya registrado del archivo, sin comprobar el disco. F5.1 edita título, artista, álbum, género y año de la ficha sin tocar el archivo. F5.2 elige y restaura la portada o el póster de esa ficha. La descripción sigue en F5.3. La detección de archivos ausentes sigue en F9.1. La escritura de etiquetas sigue en DP-11.
 4. Importar, consultar, editar y crear playlists (fases 3 a 6).
 5. Completar la reproducción y el vídeo asociado (fases 7 y 8) con la integración ya elegida.
 6. Añadir la reconciliación de archivos y las descargas por lotes (fases 9 y 10).

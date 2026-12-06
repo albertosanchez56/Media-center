@@ -42,6 +42,14 @@ class FakeLibrary extends LibraryTransport {
   updateItem(): Promise<never> {
     return Promise.reject('No se han podido guardar los cambios.');
   }
+
+  setCover(): Promise<never> {
+    return Promise.reject('No se ha podido guardar la portada.');
+  }
+
+  restoreCover(): Promise<never> {
+    return Promise.reject('No se ha podido guardar la portada.');
+  }
 }
 
 function card(id: number, title: string, favorite = false): LibraryCard {

@@ -20,11 +20,24 @@
     </div>
   } @else if (item(); as item) {
     <div class="detail-body">
-      <div class="detail-cover">
-        @if (image(); as url) {
-          <img [src]="url" alt="" (error)="coverFailedNow()" />
-        } @else {
-          <app-icon [name]="library().icon" />
+      <div class="detail-media">
+        <div class="detail-cover">
+          @if (image(); as url) {
+            <img [src]="url" alt="" (error)="coverFailedNow()" />
+          } @else {
+            <app-icon [name]="library().icon" />
+          }
+        </div>
+        @if (!editing()) {
+          <div class="cover-actions">
+            <button type="button" [disabled]="coverBusy()" (click)="chooseCover()">Elegir portada</button>
+            @if (canRestoreCover(item)) {
+              <button type="button" [disabled]="coverBusy()" (click)="restoreCover()">Restaurar portada</button>
+            }
+          </div>
+          @if (coverError(); as message) {
+            <p class="save-error" role="alert">{{ message }}</p>
+          }
         }
       </div>
       <div class="detail-fields">
@@ -109,7 +122,7 @@
               class="favorite"
               [attr.aria-pressed]="item.favorite"
               [attr.aria-label]="item.favorite ? 'Quitar de favoritos' : 'Marcar como favorita'"
-              [disabled]="favoritePending()"
+              [disabled]="favoritePending() || coverBusy()"
               (click)="favoriteToggle.emit()"
             >
               <app-icon name="favorite" [filled]="item.favorite" />
@@ -127,7 +140,7 @@
           @if (item.year !== null) {
             <p>Año: {{ item.year }}</p>
           }
-          <button type="button" class="edit-card" (click)="edit()">Editar</button>
+          <button type="button" class="edit-card" [disabled]="coverBusy()" (click)="edit()">Editar</button>
         }
         @if (item.description.trim()) {
           <p class="detail-description">{{ item.description }}</p>

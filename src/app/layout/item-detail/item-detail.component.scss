@@ -25,6 +25,7 @@
 .edit-card,
 .editor-actions button,
 .leave-prompt button,
+.cover-actions button,
 label button {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
@@ -66,6 +67,19 @@ label button {
   gap: var(--space-5);
   align-items: start;
   min-width: 0;
+}
+
+.detail-media {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .detail-cover {

@@ -1,13 +1,47 @@
 import { TestBed } from '@angular/core/testing';
-import { ItemUpdateRequest, ItemUpdateResult, LibraryDetail, LibraryTransport } from '../../library/library-transport';
+import { FileDialog } from '../../import/file-dialog';
+import {
+  CoverChangeRequest,
+  CoverUpdateResult,
+  ItemUpdateRequest,
+  ItemUpdateResult,
+  LibraryDetail,
+  LibraryTransport,
+  SetCoverRequest,
+} from '../../library/library-transport';
 import { LIBRARIES } from '../../navigation/navigation';
 import { NavigationService } from '../../navigation/navigation.service';
 import { ItemDetailComponent } from './item-detail.component';
+
+class FakeDialog extends FileDialog {
+  image: string | null = 'C:\\portada.png';
+  imageCalls = 0;
+
+  openFiles(): Promise<string | string[] | null> {
+    return Promise.resolve(null);
+  }
+
+  openFolder(): Promise<string | string[] | null> {
+    return Promise.resolve(null);
+  }
+
+  openFile(): Promise<string | string[] | null> {
+    return Promise.resolve(null);
+  }
+
+  openImage(): Promise<string | null> {
+    this.imageCalls += 1;
+    return Promise.resolve(this.image);
+  }
+}
 
 class FakeLibrary extends LibraryTransport {
   updateCalls: ItemUpdateRequest[] = [];
   updateResult: ItemUpdateResult | null = null;
   pending: Promise<ItemUpdateResult> | null = null;
+  coverCalls: SetCoverRequest[] = [];
+  restoreCalls: CoverChangeRequest[] = [];
+  coverResult: CoverUpdateResult | null = null;
 
   list(): Promise<never> {
     return Promise.reject('sin listado');
@@ -25,6 +59,26 @@ class FakeLibrary extends LibraryTransport {
     this.updateCalls.push({ ...request });
     return this.pending ?? Promise.resolve(this.updateResult ?? saved(request));
   }
+
+  setCover(request: SetCoverRequest): Promise<CoverUpdateResult> {
+    this.coverCalls.push({ ...request });
+    return Promise.resolve(
+      this.coverResult ?? {
+        kind: 'saved',
+        detail: detail({ cover: 'user/nueva.png', selectedCoverSource: 'user', hasEmbeddedCover: true }),
+      },
+    );
+  }
+
+  restoreCover(request: CoverChangeRequest): Promise<CoverUpdateResult> {
+    this.restoreCalls.push({ ...request });
+    return Promise.resolve(
+      this.coverResult ?? {
+        kind: 'saved',
+        detail: detail({ cover: 'embedded/vieja.jpg', selectedCoverSource: 'embedded', hasEmbeddedCover: true }),
+      },
+    );
+  }
 }
 
 function detail(partial: Partial<LibraryDetail> = {}): LibraryDetail {
@@ -39,6 +93,8 @@ function detail(partial: Partial<LibraryDetail> = {}): LibraryDetail {
     durationMs: 1000,
     favorite: false,
     cover: null,
+    selectedCoverSource: null,
+    hasEmbeddedCover: false,
     fileStatus: 'available',
     imported: { title: 'Cancion', artist: 'Artista', year: 1999 },
     ...partial,
@@ -61,12 +117,17 @@ function saved(request: ItemUpdateRequest): ItemUpdateResult {
 
 describe('ItemDetailComponent', () => {
   let library: FakeLibrary;
+  let dialog: FakeDialog;
 
   beforeEach(async () => {
     library = new FakeLibrary();
+    dialog = new FakeDialog();
     await TestBed.configureTestingModule({
       imports: [ItemDetailComponent],
-      providers: [{ provide: LibraryTransport, useValue: library }],
+      providers: [
+        { provide: LibraryTransport, useValue: library },
+        { provide: FileDialog, useValue: dialog },
+      ],
     }).compileComponents();
   });
 
@@ -169,5 +230,54 @@ describe('ItemDetailComponent', () => {
     release(saved(library.updateCalls[0]));
     await fixture.whenStable();
     expect(navigation.section()).toBe('music');
+  });
+
+  it('hides cover actions while editing and ignores a cancelled dialog', async () => {
+    const fixture = TestBed.createComponent(ItemDetailComponent);
+    fixture.componentRef.setInput('phase', 'ready');
+    fixture.componentRef.setInput('item', detail({ hasEmbeddedCover: true, selectedCoverSource: 'embedded' }));
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(button(element, 'Elegir portada')).toBeDefined();
+    expect(element.textContent).not.toContain('Restaurar portada');
+
+    dialog.image = null;
+    button(element, 'Elegir portada').click();
+    await fixture.whenStable();
+    expect(library.coverCalls).toEqual([]);
+
+    button(element, 'Editar').click();
+    fixture.detectChanges();
+    expect(element.textContent).not.toContain('Elegir portada');
+    expect(element.textContent).not.toContain('Restaurar portada');
+  });
+
+  it('shows restore only for a different selected image and reports a cover conflict', async () => {
+    const changes: LibraryDetail[] = [];
+    const fixture = TestBed.createComponent(ItemDetailComponent);
+    fixture.componentRef.setInput('phase', 'ready');
+    fixture.componentRef.setInput(
+      'item',
+      detail({ cover: 'user/mia.png', selectedCoverSource: 'user', hasEmbeddedCover: true }),
+    );
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.coverChanged.subscribe((item) => changes.push(item));
+    const element = fixture.nativeElement as HTMLElement;
+    expect(button(element, 'Restaurar portada')).toBeDefined();
+
+    library.coverResult = {
+      kind: 'conflict',
+      detail: detail({ cover: 'user/ajena.png', selectedCoverSource: 'user', hasEmbeddedCover: true }),
+    };
+    button(element, 'Restaurar portada').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(library.restoreCalls[0].baseCover).toBe('user/mia.png');
+    expect(library.restoreCalls[0].baseCoverSource).toBe('user');
+    expect(element.textContent).toContain('La portada de la ficha cambió. No se ha guardado la imagen.');
+    expect(changes[0].cover).toBe('user/ajena.png');
+    expect(element.textContent).toContain('Restaurar portada');
   });
 });

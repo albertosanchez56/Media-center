@@ -27,4 +27,13 @@ export class TauriFileDialog extends FileDialog {
       directory: false,
     });
   }
+
+  openImage(): Promise<string | null> {
+    return open({
+      title: 'Elegir portada',
+      multiple: false,
+      directory: false,
+      filters: [{ name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp'] }],
+    }).then((selected) => (typeof selected === 'string' ? selected : null));
+  }
 }

@@ -35,6 +35,10 @@ class FakeDialog extends FileDialog {
     }
     return Promise.resolve(this.oneResult);
   }
+
+  openImage(): Promise<string | null> {
+    return Promise.resolve(null);
+  }
 }
 
 class FakeTransport extends ImportTransport {

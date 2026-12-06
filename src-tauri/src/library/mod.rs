@@ -7,8 +7,13 @@
 pub mod commands;
 mod cover;
 mod edit;
+mod images;
+mod picture;
 
 pub(crate) use edit::{ItemUpdateRequest, ItemUpdateResult, imported_from, update_item};
+pub(crate) use images::{
+    CoverUpdateResult, RestoreCoverRequest, SetCoverRequest, restore_cover, set_cover,
+};
 
 pub(crate) use cover::respond;
 
@@ -53,6 +58,25 @@ pub enum FileRecordStatus {
     Unknown,
 }
 
+/// Origen de la imagen seleccionada. No es una ruta.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CoverSource {
+    Embedded,
+    User,
+    Download,
+}
+
+pub(crate) fn cover_source_from(value: Option<String>) -> Result<Option<CoverSource>, String> {
+    match value.as_deref() {
+        None => Ok(None),
+        Some("embedded") => Ok(Some(CoverSource::Embedded)),
+        Some("user") => Ok(Some(CoverSource::User)),
+        Some("download") => Ok(Some(CoverSource::Download)),
+        Some(_) => Err("La portada guardada no es válida.".into()),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryDetail {
@@ -66,6 +90,8 @@ pub struct LibraryDetail {
     pub duration_ms: Option<i64>,
     pub favorite: bool,
     pub cover: Option<String>,
+    pub selected_cover_source: Option<CoverSource>,
+    pub has_embedded_cover: bool,
     pub file_status: FileRecordStatus,
     pub imported: edit::ImportedFields,
 }
@@ -131,7 +157,11 @@ pub fn get_item(db: &Database, library: &str, id: i64) -> Result<LibraryDetail, 
         .with_connection(|connection| match connection.query_row(
             "SELECT item.id, item.title, item.artist, item.album, item.genre, item.year,
                     item.description, item.duration_ms, item.favorite, cover.relative_path,
-                    file.status, item.imported_snapshot
+                    cover.source, file.status, item.imported_snapshot,
+                    EXISTS (
+                        SELECT 1 FROM media_images AS embedded
+                        WHERE embedded.media_item_id = item.id AND embedded.source = 'embedded'
+                    )
              FROM media_items AS item
              LEFT JOIN media_images AS cover
                ON cover.media_item_id = item.id AND cover.selected = 1
@@ -142,26 +172,33 @@ pub fn get_item(db: &Database, library: &str, id: i64) -> Result<LibraryDetail, 
              WHERE item.id = ?1 AND item.library = ?2",
             rusqlite::params![id, library],
             |row| {
-                let status: Option<String> = row.get(10)?;
-                let snapshot: String = row.get(11)?;
-                Ok(LibraryDetail {
-                    id: row.get(0)?,
-                    title: row.get(1)?,
-                    artist: row.get(2)?,
-                    album: row.get(3)?,
-                    genre: row.get(4)?,
-                    year: row.get(5)?,
-                    description: row.get(6)?,
-                    duration_ms: row.get(7)?,
-                    favorite: row.get::<_, i64>(8)? != 0,
-                    cover: row.get(9)?,
-                    file_status: match status.as_deref() {
-                        Some("available") => FileRecordStatus::Available,
-                        Some("missing") => FileRecordStatus::Missing,
-                        _ => FileRecordStatus::Unknown,
+                let source: Option<String> = row.get(10)?;
+                let status: Option<String> = row.get(11)?;
+                let snapshot: String = row.get(12)?;
+                let embedded: i64 = row.get(13)?;
+                Ok((
+                    LibraryDetail {
+                        id: row.get(0)?,
+                        title: row.get(1)?,
+                        artist: row.get(2)?,
+                        album: row.get(3)?,
+                        genre: row.get(4)?,
+                        year: row.get(5)?,
+                        description: row.get(6)?,
+                        duration_ms: row.get(7)?,
+                        favorite: row.get::<_, i64>(8)? != 0,
+                        cover: row.get(9)?,
+                        selected_cover_source: None,
+                        has_embedded_cover: embedded != 0,
+                        file_status: match status.as_deref() {
+                            Some("available") => FileRecordStatus::Available,
+                            Some("missing") => FileRecordStatus::Missing,
+                            _ => FileRecordStatus::Unknown,
+                        },
+                        imported: imported_from(&snapshot),
                     },
-                    imported: imported_from(&snapshot),
-                })
+                    source,
+                ))
             },
         ) {
             Ok(detail) => Ok(Some(detail)),
@@ -169,7 +206,11 @@ pub fn get_item(db: &Database, library: &str, id: i64) -> Result<LibraryDetail, 
             Err(error) => Err(error),
         })
         .map_err(|error| error.to_string())?;
-    found.ok_or_else(|| "La ficha no está en esta biblioteca.".to_string())
+    let Some((mut detail, source)) = found else {
+        return Err("La ficha no está en esta biblioteca.".into());
+    };
+    detail.selected_cover_source = cover_source_from(source)?;
+    Ok(detail)
 }
 
 pub(crate) fn now_iso() -> String {
