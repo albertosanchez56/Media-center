@@ -143,6 +143,8 @@ Ficha visible de una biblioteca.
 
 Campos que la persona puede editar: título, artista, álbum, género, año, descripción, favorito, preferencia visual e imágenes. Una relectura del archivo refresca el resto, incluida la duración.
 
+Desde F4.3, marcar o desmarcar un favorito actualiza `favorite` y `updated_at` de esa ficha y de esa biblioteca. `user_edited_fields` permanece como estaba. La lectura de etiquetas escribe `favorite` a 0 al insertar una ficha nueva y no cambia el favorito de una ficha ya guardada. Una relectura posterior tiene que dejar el favorito igual. No hace falta una migración para eso.
+
 La biblioteca vive en la ficha. Dos fichas del mismo archivo pueden pertenecer a bibliotecas distintas.
 
 ### item_files
@@ -352,6 +354,8 @@ Cada cambio posterior es una migración nueva, con su número en `schema_migrati
 F4.1 no usa este recorrido completo. Su listado lee la ficha y la ruta relativa de la imagen seleccionada. No une el archivo físico, no muestra la ruta y no marca el archivo ausente: esa señal queda en F4.4. El orden del listado es el título con `COLLATE NOCASE` y después el `id`. La migración 1 no cambia.
 
 F4.2 usa la misma lectura y añade un `LIKE` parametrizado, con `ESCAPE '\'`, sobre `title`, `artist` y `album`. El patrón lleva `%` al principio y al final, y escapa `\`, `%` y `_`. `LIKE` no usa `COLLATE NOCASE`: pliega mayúsculas ASCII y no pliega tildes ni la mayúscula de una letra acentuada. Un índice de árbol no acelera `LIKE '%texto%'`. La migración 1 sigue igual.
+
+F4.3 añade `item.favorite` a esa lectura. Con el filtro activo, la consulta incluye el predicado fijo `AND item.favorite = 1`. La escritura es `UPDATE media_items SET favorite = ?1, updated_at = ?2 WHERE id = ?3 AND library = ?4`. Si no cambia exactamente una fila, la ficha no está en esa biblioteca. No se une `stored_files`: dos fichas del mismo archivo conservan favoritos distintos. No se añade un índice. La migración 1 sigue igual.
 
 Para pintar el detalle o la reproducción de una canción, cuando esas pantallas existan, la aplicación:
 

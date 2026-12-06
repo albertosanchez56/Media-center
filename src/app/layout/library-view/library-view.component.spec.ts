@@ -2,7 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { FileDialog } from '../../import/file-dialog';
 import { ImportTransport } from '../../import/import-transport';
 import { ImportSession } from '../../import/import-session';
-import { LibraryCard, LibraryListRequest, LibraryPage, LibraryTransport } from '../../library/library-transport';
+import {
+  FavoriteRequest,
+  LibraryCard,
+  LibraryListRequest,
+  LibraryPage,
+  LibraryTransport,
+} from '../../library/library-transport';
 import { LIBRARIES } from '../../navigation/navigation';
 import { LibraryViewComponent } from './library-view.component';
 
@@ -28,10 +34,14 @@ class FakeLibrary extends LibraryTransport {
   failure: string | null = null;
   handler: ((request: LibraryListRequest) => Promise<LibraryPage>) | null = null;
 
+  favoriteCalls: FavoriteRequest[] = [];
+  favoriteHandler: ((request: FavoriteRequest) => Promise<boolean>) | null = null;
+
   list(request: LibraryListRequest): Promise<LibraryPage> {
     this.calls.push({
       library: request.library,
       query: request.query,
+      favoritesOnly: request.favoritesOnly,
       cursor: request.cursor === null ? null : { ...request.cursor },
     });
     if (this.handler !== null) {
@@ -42,15 +52,24 @@ class FakeLibrary extends LibraryTransport {
     }
     return Promise.resolve(this.page);
   }
+
+  setFavorite(request: FavoriteRequest): Promise<boolean> {
+    this.favoriteCalls.push({ ...request });
+    if (this.favoriteHandler !== null) {
+      return this.favoriteHandler(request);
+    }
+    return Promise.resolve(request.favorite);
+  }
 }
 
-function card(id: number, libraryTitle: string, cover: string | null): LibraryCard {
+function card(id: number, libraryTitle: string, cover: string | null, favorite = false): LibraryCard {
   return {
     id,
     title: libraryTitle,
     artist: 'Artista',
     album: 'Disco',
     durationMs: 1000,
+    favorite,
     cover,
   };
 }
@@ -164,7 +183,7 @@ describe('LibraryViewComponent', () => {
     expect(element.querySelector('[role="alert"]')).toBeNull();
     expect(element.textContent).toContain('Cancion');
 
-    element.querySelector<HTMLButtonElement>('[aria-pressed="false"]')!.click();
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.includes('Lista'))!.click();
     await fixture.whenStable();
     expect(element.querySelector('.cards')?.getAttribute('data-view')).toBe('list');
     expect(element.querySelector('.album')?.textContent).toContain('Disco');
@@ -262,7 +281,9 @@ describe('LibraryViewComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Importa canciones');
 
     const beforeView = library.calls.length;
-    const viewButton = (fixture.nativeElement as HTMLElement).querySelector('[aria-pressed="false"]');
+    const viewButton = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Lista'),
+    );
     (viewButton as HTMLButtonElement).click();
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('.cards, .library-content')).not.toBeNull();
@@ -310,5 +331,60 @@ describe('LibraryViewComponent', () => {
     expect(element.textContent).toContain('Video');
     expect(element.textContent).not.toContain('Cancion tardía');
     expect(element.querySelector('article')?.getAttribute('data-item-id')).toBe('9');
+  });
+
+  it('filters favorites in both views and restores a card when saving fails', async () => {
+    library.page = { hasMore: false, items: [card(1, 'Cancion', null, true)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const favorites = [...element.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Favoritos'),
+    ) as HTMLButtonElement;
+    library.page = { hasMore: false, items: [] };
+    favorites.click();
+    await fixture.whenStable();
+    expect(library.calls.at(-1)?.favoritesOnly).toBe(true);
+    expect(element.textContent).toContain('Ningún favorito en esta biblioteca');
+    expect(element.textContent).not.toContain('Importa canciones');
+
+    library.page = { hasMore: false, items: [card(1, 'Cancion', null, true)] };
+    favorites.click();
+    await fixture.whenStable();
+    const listButton = [...element.querySelectorAll('button')].find((button) => button.textContent?.includes('Lista'));
+    (listButton as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const mark = element.querySelector('button.favorite') as HTMLButtonElement;
+    expect(mark.getAttribute('aria-label')).toBe('Quitar de favoritos');
+
+    let release: () => void = () => undefined;
+    library.favoriteHandler = () =>
+      new Promise((_resolve, reject) => {
+        release = () => reject('ocupada');
+      });
+    mark.click();
+    mark.click();
+    fixture.detectChanges();
+    expect(library.favoriteCalls).toEqual([{ id: 1, library: 'music', favorite: false }]);
+    expect(mark.disabled).toBe(true);
+    release();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('No se ha podido guardar el favorito.');
+    expect(mark.getAttribute('aria-pressed')).toBe('true');
+    expect(mark.disabled).toBe(false);
+
+    favorites.click();
+    library.page = { hasMore: false, items: [card(9, 'Video', null)] };
+    fixture.componentRef.setInput('library', LIBRARIES[1]);
+    await fixture.whenStable();
+    const moved = [...element.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Favoritos'),
+    ) as HTMLButtonElement;
+    expect(moved.getAttribute('aria-pressed')).toBe('false');
+    expect(library.calls.at(-1)?.favoritesOnly).toBe(false);
+    expect(library.calls.at(-1)?.library).toBe('video');
   });
 });

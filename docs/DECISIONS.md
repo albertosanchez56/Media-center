@@ -323,14 +323,15 @@ Estados: confirmada, pendiente, prevista, descartada.
 ### DP-12 Campos de búsqueda, filtros, repetición y cola
 
 - **Fecha:** 2026-11-04
-- **Estado:** pendiente en filtros, repetición y cola. La búsqueda de F4.2 ya eligió sus campos el 2026-11-30
-- **Bloquea:** el detalle de F4.3 y F7.5. F4.2 ya no está bloqueada
+- **Estado:** pendiente en los filtros distintos del favorito, en la repetición y en la cola. La búsqueda de F4.2 ya eligió sus campos el 2026-11-30. F4.3 eligió el filtro de favoritos de la biblioteca activa el 2026-12-06
+- **Bloquea:** el detalle de los demás filtros y F7.5. F4.2 y F4.3 ya no están bloqueadas
 - **Qué hay que elegir:**
   - Filtros además de la biblioteca y el favorito.
   - Modos de repetición: elemento, cola, ninguno u otros.
   - Si la cola y el modo aleatorio se guardan al cerrar la aplicación.
 - **Anotación de F4.2:** el buscador de esta fase busca solo en la biblioteca activa, por una subcadena del título, del artista o del álbum. El texto se recorta. Vacío, o solo espacios, devuelve el listado completo. Más de 200 caracteres no consulta. El predicado es `LIKE` parametrizado con `ESCAPE '\'`; `%`, `_` y `\` se tratan como texto. `LIKE` pliega mayúsculas ASCII y no pliega tildes ni la mayúscula de una letra acentuada: `canción` encuentra el título `Canción`, y `CANCIÓN` no lo encuentra; `éxito` no encuentra `Éxito`. No se añadió ICU, FTS5 ni una migración. Más adelante se quiere estudiar una búsqueda que ignore diferencias de tildes y de mayúsculas Unicode. Las alternativas se estudiarán entonces; esta nota no elige una migración. Género, descripción, año, ruta y nombre de archivo quedan fuera de esta búsqueda. No hay búsqueda global.
-- **Consecuencias de dejarla abierta:** Se pueden listar y buscar bibliotecas. Los filtros, los modos de repetición y la persistencia de la cola esperan el detalle.
+- **Anotación de F4.3:** el filtro de esta fase es «Favoritos» en la biblioteca activa. Muestra las fichas con `favorite = 1` y se combina con la búsqueda de F4.2. Se apaga al cambiar de biblioteca y no se guarda en `app_settings`. El valor de cada ficha sí se guarda. Marcar o desmarcar escribe `favorite` y `updated_at`, y deja `user_edited_fields` como estaba. Dos fichas que comparten un archivo tienen favoritos independientes. Género, año, ruta y nombre de archivo siguen fuera. Esta nota no cierra DP-12.
+- **Consecuencias de dejarla abierta:** Se pueden listar bibliotecas, buscarlas y filtrar sus favoritos. Los demás filtros, los modos de repetición y la persistencia de la cola esperan el detalle.
 
 ### DP-13 Reanudación fuera de las películas
 

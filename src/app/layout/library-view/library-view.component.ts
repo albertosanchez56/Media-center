@@ -39,6 +39,7 @@ export class LibraryViewComponent {
   protected readonly catalog = inject(LibraryCatalog);
   protected readonly view = signal<'grid' | 'list'>('grid');
   protected readonly query = signal('');
+  protected readonly favoritesOnly = signal(false);
   private readonly committed = signal('');
   protected readonly failedCovers = signal<ReadonlySet<number>>(new Set());
 
@@ -49,6 +50,7 @@ export class LibraryViewComponent {
       const library = this.library().id;
       const revision = this.session.libraryRevision();
       const typed = this.committed();
+      const favorites = this.favoritesOnly();
       const libraryChanged = this.seenLibrary !== library;
       if (libraryChanged) {
         this.seenLibrary = library;
@@ -56,6 +58,7 @@ export class LibraryViewComponent {
           this.failedCovers.set(new Set());
           this.sentinelVisible = false;
           this.query.set('');
+          this.favoritesOnly.set(false);
           if (this.searchTimer !== null) {
             clearTimeout(this.searchTimer);
             this.searchTimer = null;
@@ -65,7 +68,9 @@ export class LibraryViewComponent {
           }
         });
       }
-      untracked(() => this.catalog.show(library, revision, libraryChanged ? '' : typed));
+      untracked(() =>
+        this.catalog.show(library, revision, libraryChanged ? '' : typed, libraryChanged ? false : favorites),
+      );
     });
 
     effect(() => {
@@ -94,6 +99,14 @@ export class LibraryViewComponent {
   protected searchValue(event: Event): string {
     const target = event.target;
     return target instanceof HTMLInputElement ? target.value : '';
+  }
+
+  protected toggleFavorites(): void {
+    this.favoritesOnly.update((value) => !value);
+  }
+
+  protected toggleFavorite(card: LibraryCard): void {
+    this.catalog.setFavorite(card.id, !card.favorite);
   }
 
   protected onSearch(value: string): void {

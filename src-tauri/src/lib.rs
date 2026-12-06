@@ -33,6 +33,7 @@ pub fn run() {
             cards::commands::library_select_image,
             cards::commands::library_delete_card,
             library::commands::library_list,
+            library::commands::library_set_favorite,
             engine::commands::engine_open,
             engine::commands::engine_stop,
             engine::commands::engine_set_pause,
@@ -58,6 +59,7 @@ pub fn run() {
         cards::commands::library_select_image,
         cards::commands::library_delete_card,
         library::commands::library_list,
+        library::commands::library_set_favorite,
     ]);
 
     let app = builder

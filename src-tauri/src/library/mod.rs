@@ -30,6 +30,7 @@ pub struct LibraryCard {
     pub artist: String,
     pub album: String,
     pub duration_ms: Option<i64>,
+    pub favorite: bool,
     pub cover: Option<String>,
 }
 
@@ -46,6 +47,7 @@ pub fn list_library(
     db: &Database,
     library: &str,
     query: &str,
+    favorites_only: bool,
     cursor: Option<LibraryCursor>,
 ) -> Result<LibraryPage, String> {
     if !matches!(library, "music" | "video" | "movie") {
@@ -55,18 +57,58 @@ pub fn list_library(
     if query.chars().count() > MAX_QUERY_CHARS {
         return Err("La búsqueda es demasiado larga.".into());
     }
-    db.with_connection(|connection| query_page(connection, library, query, cursor.as_ref()))
-        .map_err(|error| error.to_string())
+    db.with_connection(|connection| {
+        query_page(connection, library, query, favorites_only, cursor.as_ref())
+    })
+    .map_err(|error| error.to_string())
+}
+
+/// Cambia el favorito de una ficha. No toca `user_edited_fields`: la lectura
+/// de etiquetas solo rellena una ficha nueva y no vuelve a escribir esta columna.
+pub fn set_favorite(
+    db: &Database,
+    library: &str,
+    id: i64,
+    favorite: bool,
+) -> Result<bool, String> {
+    if !matches!(library, "music" | "video" | "movie") {
+        return Err("La biblioteca no es válida.".into());
+    }
+    let stored = i64::from(favorite);
+    let now = now_iso();
+    let changed = db
+        .with_connection(|connection| {
+            connection.execute(
+                "UPDATE media_items
+                 SET favorite = ?1, updated_at = ?2
+                 WHERE id = ?3 AND library = ?4",
+                rusqlite::params![stored, now, id, library],
+            )
+        })
+        .map_err(|error| error.to_string())?;
+    if changed != 1 {
+        return Err("La ficha no está en esta biblioteca.".into());
+    }
+    Ok(favorite)
+}
+
+fn now_iso() -> String {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or(0);
+    crate::import::win::format_unix_millis(millis as u64)
 }
 
 fn query_page(
     connection: &rusqlite::Connection,
     library: &str,
     query: &str,
+    favorites_only: bool,
     cursor: Option<&LibraryCursor>,
 ) -> Result<LibraryPage, rusqlite::Error> {
     let pattern = (!query.is_empty()).then(|| like_pattern(query));
-    let sql = page_sql(cursor.is_some(), pattern.is_some());
+    let sql = page_sql(cursor.is_some(), pattern.is_some(), favorites_only);
     let mut statement = connection.prepare(&sql)?;
     let mut rows = match (cursor, pattern.as_deref()) {
         (None, None) => statement.query(rusqlite::params![page_limit(), library])?,
@@ -95,7 +137,8 @@ fn query_page(
             artist: row.get(2)?,
             album: row.get(3)?,
             duration_ms: row.get(4)?,
-            cover: row.get(5)?,
+            favorite: row.get::<_, i64>(5)? != 0,
+            cover: row.get(6)?,
         });
     }
     let has_more = items.len() > PAGE_SIZE;
@@ -124,7 +167,7 @@ fn like_pattern(query: &str) -> String {
 /// La colación del cursor es la misma que la de `ORDER BY`.
 /// `LIKE` no usa esa colación: ignora mayúsculas ASCII y no pliega tildes
 /// ni la mayúscula de una letra acentuada.
-fn page_sql(with_cursor: bool, with_query: bool) -> String {
+fn page_sql(with_cursor: bool, with_query: bool, favorites_only: bool) -> String {
     let cursor = if with_cursor {
         "AND (item.title > ?3 COLLATE NOCASE OR (item.title = ?3 COLLATE NOCASE AND item.id > ?4))"
     } else {
@@ -140,15 +183,21 @@ fn page_sql(with_cursor: bool, with_query: bool) -> String {
     } else {
         String::new()
     };
+    let favorites = if favorites_only {
+        "AND item.favorite = 1"
+    } else {
+        ""
+    };
     format!(
         "SELECT item.id, item.title, item.artist, item.album, item.duration_ms,
-                cover.relative_path
+                item.favorite, cover.relative_path
          FROM media_items AS item
          LEFT JOIN media_images AS cover
            ON cover.media_item_id = item.id AND cover.selected = 1
          WHERE item.library = ?2
          {cursor}
          {query}
+         {favorites}
          ORDER BY item.title COLLATE NOCASE, item.id
          LIMIT ?1"
     )
@@ -234,7 +283,7 @@ mod tests {
         let mut collected = Vec::new();
         let mut guards = 0;
         loop {
-            let page = list_library(db, library, "", cursor.clone()).unwrap();
+            let page = list_library(db, library, "", false, cursor.clone()).unwrap();
             if page.has_more {
                 assert_eq!(page.items.len(), PAGE_SIZE);
             } else {
@@ -302,13 +351,13 @@ mod tests {
             expected
         );
 
-        let first = list_library(&db, "music", "", None).unwrap();
+        let first = list_library(&db, "music", "", false, None).unwrap();
         assert!(first.has_more);
         let boundary = LibraryCursor {
             title: first.items[47].title.clone(),
             id: first.items[47].id,
         };
-        let second = list_library(&db, "music", "", Some(boundary)).unwrap();
+        let second = list_library(&db, "music", "", false, Some(boundary)).unwrap();
         assert_ne!(second.items[0].id, first.items[0].id);
         assert!(
             !second
@@ -330,14 +379,14 @@ mod tests {
             Ok(())
         })
         .unwrap();
-        let first = list_library(&db, "music", "", None).unwrap();
+        let first = list_library(&db, "music", "", false, None).unwrap();
         assert_eq!(first.items.len(), PAGE_SIZE);
         assert!(first.items.iter().all(|card| card.title.is_empty()));
         let cursor = LibraryCursor {
             title: String::new(),
             id: first.items.last().unwrap().id,
         };
-        let second = list_library(&db, "music", "", Some(cursor)).unwrap();
+        let second = list_library(&db, "music", "", false, Some(cursor)).unwrap();
         assert_eq!(second.items.len(), 2);
         assert!(!second.has_more);
         assert!(
@@ -399,9 +448,9 @@ mod tests {
         })
         .unwrap();
 
-        let music = list_library(&db, "music", "", None).unwrap();
-        let video = list_library(&db, "video", "", None).unwrap();
-        let movie = list_library(&db, "movie", "", None).unwrap();
+        let music = list_library(&db, "music", "", false, None).unwrap();
+        let video = list_library(&db, "video", "", false, None).unwrap();
+        let movie = list_library(&db, "movie", "", false, None).unwrap();
         assert_eq!(music.items.len(), 1);
         assert_eq!(video.items.len(), 1);
         assert_eq!(movie.items.len(), 1);
@@ -416,7 +465,7 @@ mod tests {
         assert_eq!(video.items[0].cover.as_deref(), Some("embedded/video.jpg"));
         assert!(movie.items[0].title.is_empty());
         assert!(movie.items[0].cover.is_none());
-        assert!(list_library(&db, "otra", "", None).is_err());
+        assert!(list_library(&db, "otra", "", false, None).is_err());
     }
 
     fn search_pages(db: &Database, library: &str, query: &str) -> Vec<LibraryCard> {
@@ -424,7 +473,7 @@ mod tests {
         let mut collected = Vec::new();
         let mut guards = 0;
         loop {
-            let page = list_library(db, library, query, cursor.clone()).unwrap();
+            let page = list_library(db, library, query, false, cursor.clone()).unwrap();
             if page.has_more {
                 assert_eq!(page.items.len(), PAGE_SIZE);
             } else {
@@ -495,7 +544,7 @@ mod tests {
         assert!(titles("   ").is_empty() || titles("   ").len() > 1);
         assert_eq!(titles("   ").len(), titles("").len());
         assert!(titles("").len() > titles("anc").len());
-        assert!(list_library(&db, "music", &"a".repeat(201), None).is_err());
+        assert!(list_library(&db, "music", &"a".repeat(201), false, None).is_err());
     }
 
     #[test]
@@ -527,7 +576,7 @@ mod tests {
                 connection.query_row("SELECT COUNT(*) FROM media_items", [], |row| row.get(0))
             })
             .unwrap();
-        let injected = list_library(&db, "music", "%' OR title LIKE '%", None).unwrap();
+        let injected = list_library(&db, "music", "%' OR title LIKE '%", false, None).unwrap();
         let after: i64 = db
             .with_connection(|connection| {
                 connection.query_row("SELECT COUNT(*) FROM media_items", [], |row| row.get(0))
@@ -568,15 +617,222 @@ mod tests {
                 .collect::<Vec<_>>(),
             expected
         );
-        let first = list_library(&db, "music", "Buscado", None).unwrap();
+        let first = list_library(&db, "music", "Buscado", false, None).unwrap();
         assert!(first.has_more);
         let cursor = LibraryCursor {
             title: first.items.last().unwrap().title.clone(),
             id: first.items.last().unwrap().id,
         };
-        let second = list_library(&db, "music", "Buscado", Some(cursor)).unwrap();
+        let second = list_library(&db, "music", "Buscado", false, Some(cursor)).unwrap();
         assert!(!second.items.iter().any(|card| {
             first.items.iter().any(|shown| shown.id == card.id)
+        }));
+    }
+
+    fn favorite_pages(db: &Database, library: &str, query: &str) -> Vec<LibraryCard> {
+        let mut cursor = None;
+        let mut collected = Vec::new();
+        let mut guards = 0;
+        loop {
+            let page = list_library(db, library, query, true, cursor.clone()).unwrap();
+            if page.has_more {
+                assert_eq!(page.items.len(), PAGE_SIZE);
+            } else {
+                assert!(page.items.len() <= PAGE_SIZE);
+            }
+            let last = page.items.last().cloned();
+            collected.extend(page.items);
+            guards += 1;
+            assert!(guards < 20, "la paginación no termina");
+            if !page.has_more {
+                break;
+            }
+            let last = last.unwrap();
+            cursor = Some(LibraryCursor {
+                title: last.title,
+                id: last.id,
+            });
+        }
+        collected
+    }
+
+    fn edited_fields(db: &Database, id: i64) -> String {
+        db.with_connection(|connection| {
+            connection.query_row(
+                "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn favorite_persists_after_reopen_without_changing_edited_fields() {
+        let scratch = Scratch::new();
+        let path = scratch.path.join("library.db");
+        let id = {
+            let db = initialize(&path).unwrap();
+            let id = db
+                .with_connection(|connection| {
+                    Ok(insert_card(
+                        connection, "music", "Cancion", "Artista", "Disco", None,
+                    ))
+                })
+                .unwrap();
+            assert_eq!(edited_fields(&db, id), "{}");
+            assert!(set_favorite(&db, "music", id, true).unwrap());
+            assert_eq!(edited_fields(&db, id), "{}");
+            assert!(set_favorite(&db, "video", id, false).is_err());
+            assert!(set_favorite(&db, "music", 999, true).is_err());
+            id
+        };
+        let db = initialize(&path).unwrap();
+        let page = list_library(&db, "music", "", false, None).unwrap();
+        assert!(page.items[0].favorite);
+        assert_eq!(page.items[0].id, id);
+        assert!(!set_favorite(&db, "music", id, false).unwrap());
+        assert_eq!(edited_fields(&db, id), "{}");
+        assert!(list_library(&db, "music", "", true, None).unwrap().items.is_empty());
+        assert!(!list_library(&db, "music", "", false, None).unwrap().items[0].favorite);
+    }
+
+    #[test]
+    fn a_sqlite_failure_leaves_the_favorite_unchanged() {
+        let scratch = Scratch::new();
+        let db = database(&scratch);
+        let id = db
+            .with_connection(|connection| {
+                let id = insert_card(connection, "music", "Cancion", "Artista", "Disco", None);
+                connection.execute(
+                    "CREATE TRIGGER block_favorite
+                     BEFORE UPDATE ON media_items
+                     BEGIN
+                       SELECT RAISE(ABORT, 'fallo de prueba');
+                     END",
+                    [],
+                )?;
+                Ok(id)
+            })
+            .unwrap();
+        assert!(set_favorite(&db, "music", id, true).is_err());
+        let page = list_library(&db, "music", "", false, None).unwrap();
+        assert!(!page.items[0].favorite);
+        assert_eq!(edited_fields(&db, id), "{}");
+    }
+
+    #[test]
+    fn shared_file_cards_keep_independent_favorites() {
+        let scratch = Scratch::new();
+        let db = database(&scratch);
+        let (music_id, video_id) = db
+            .with_connection(|connection| {
+                connection.execute(
+                    "INSERT INTO stored_files (
+                        storage, path, path_key, size_bytes, modified_at, container, status,
+                        created_at, updated_at
+                     ) VALUES ('managed', 'compartido.mp4', 'compartido.mp4', 10, ?1, 'mp4',
+                               'available', ?1, ?1)",
+                    [WHEN],
+                )?;
+                let file_id = connection.last_insert_rowid();
+                let music_id = insert_card(connection, "music", "Cancion", "Artista", "Disco", None);
+                let video_id = insert_card(connection, "video", "Cancion", "Artista", "Disco", None);
+                for item_id in [music_id, video_id] {
+                    connection.execute(
+                        "INSERT INTO item_files (media_item_id, stored_file_id, role, created_at)
+                         VALUES (?1, ?2, 'primary', ?3)",
+                        params![item_id, file_id, WHEN],
+                    )?;
+                }
+                Ok((music_id, video_id))
+            })
+            .unwrap();
+        assert!(set_favorite(&db, "music", music_id, true).unwrap());
+        let music = list_library(&db, "music", "", false, None).unwrap();
+        let video = list_library(&db, "video", "", false, None).unwrap();
+        assert!(music.items[0].favorite);
+        assert!(!video.items[0].favorite);
+        assert_eq!(video.items[0].id, video_id);
+        let files: i64 = db
+            .with_connection(|connection| {
+                connection.query_row("SELECT COUNT(*) FROM stored_files", [], |row| row.get(0))
+            })
+            .unwrap();
+        assert_eq!(files, 1);
+        assert!(list_library(&db, "video", "", true, None).unwrap().items.is_empty());
+        assert_eq!(
+            list_library(&db, "music", "Artista", true, None)
+                .unwrap()
+                .items
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn favorites_filter_keeps_search_and_pages_after_unmarking() {
+        let scratch = Scratch::new();
+        let db = database(&scratch);
+        let mut favorites = Vec::new();
+        let boundary = db
+            .with_connection(|connection| {
+                for index in 0..110 {
+                    let title = format!("Tema {index:03}");
+                    let album = if index < 100 { "Buscado" } else { "Otro" };
+                    let id = insert_card(connection, "music", &title, "Nadie", album, Some(1000));
+                    connection.execute(
+                        "UPDATE media_items SET favorite = 1 WHERE id = ?1",
+                        [id],
+                    )?;
+                    favorites.push((id, title));
+                }
+                for index in 0..12 {
+                    insert_card(
+                        connection,
+                        "music",
+                        &format!("Ajeno {index:03}"),
+                        "Nadie",
+                        "Buscado",
+                        None,
+                    );
+                }
+                insert_card(connection, "video", "Tema 000", "Nadie", "Buscado", None);
+                Ok(favorites[47].0)
+            })
+            .unwrap();
+
+        let searched = favorite_pages(&db, "music", "Buscado");
+        assert_eq!(searched.len(), 100);
+        assert!(searched.iter().all(|card| card.favorite && card.album == "Buscado"));
+        assert!(searched.len() > PAGE_SIZE);
+
+        let before = favorite_pages(&db, "music", "");
+        assert_eq!(before.len(), 110);
+        assert!(!set_favorite(&db, "music", boundary, false).unwrap());
+        favorites.retain(|(id, _)| *id != boundary);
+        let after = favorite_pages(&db, "music", "");
+        assert_eq!(after.len(), favorites.len());
+        assert!(!after.iter().any(|card| card.id == boundary));
+        assert_eq!(
+            after.iter().map(|card| card.id).collect::<Vec<_>>(),
+            favorites.iter().map(|(id, _)| *id).collect::<Vec<_>>()
+        );
+        let ids: Vec<i64> = after.iter().map(|card| card.id).collect();
+        assert_eq!(
+            ids.iter().collect::<std::collections::BTreeSet<_>>().len(),
+            ids.len()
+        );
+        let first = list_library(&db, "music", "", true, None).unwrap();
+        assert_eq!(first.items.len(), PAGE_SIZE);
+        assert!(!first.items.iter().any(|card| card.id == boundary));
+        let cursor = LibraryCursor {
+            title: first.items.last().unwrap().title.clone(),
+            id: first.items.last().unwrap().id,
+        };
+        let second = list_library(&db, "music", "", true, Some(cursor)).unwrap();
+        assert!(!second.items.iter().any(|card| {
+            first.items.iter().any(|shown| shown.id == card.id) || card.id == boundary
         }));
     }
 }

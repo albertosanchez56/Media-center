@@ -11,6 +11,7 @@ export interface LibraryCard {
   artist: string;
   album: string;
   durationMs: number | null;
+  favorite: boolean;
   cover: string | null;
 }
 
@@ -22,9 +23,17 @@ export interface LibraryPage {
 export interface LibraryListRequest {
   library: LibraryId;
   query: string;
+  favoritesOnly: boolean;
   cursor: LibraryCursor | null;
+}
+
+export interface FavoriteRequest {
+  id: number;
+  library: LibraryId;
+  favorite: boolean;
 }
 
 export abstract class LibraryTransport {
   abstract list(request: LibraryListRequest): Promise<LibraryPage>;
+  abstract setFavorite(request: FavoriteRequest): Promise<boolean>;
 }

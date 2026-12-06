@@ -12,6 +12,7 @@ const PATHS = {
   next: 'M6 5v14l10-7z M18 5v14',
   volume: 'M4 9h4l5-4v14l-5-4H4z M17 9a4 4 0 0 1 0 6',
   'now-playing': 'M4 4h16v16H4z M8 15l3-4 2 3 2-2 3 3',
+  favorite: 'M12 3.4l2.1 4.4 4.8.7-3.5 3.4.8 4.8L12 14.4 7.8 16.7l.8-4.8L5.1 8.5l4.8-.7z',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -20,7 +21,7 @@ export type IconName = keyof typeof PATHS;
 @Component({
   selector: 'app-icon',
   template: `
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" [class.filled]="filled()">
       <path [attr.d]="path()" />
     </svg>
   `,
@@ -41,11 +42,16 @@ export type IconName = keyof typeof PATHS;
       stroke-linecap: round;
       stroke-linejoin: round;
     }
+
+    svg.filled {
+      fill: currentColor;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IconComponent {
   readonly name = input.required<IconName>();
+  readonly filled = input(false);
 
   protected readonly path = computed(() => PATHS[this.name()]);
 }

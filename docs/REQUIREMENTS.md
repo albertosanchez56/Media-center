@@ -23,8 +23,8 @@ El esquema de [DATABASE.md](DATABASE.md) que da forma a estos requisitos está a
 | B-03 | Un archivo MP4 puede clasificarse como música, vídeo o película | Confirmado |
 | B-04 | Cada biblioteca puede verse en lista y en cuadrícula | Confirmado |
 | B-05 | Se puede buscar dentro de la biblioteca | Confirmado. Hecho en F4.2: título, artista y álbum de la biblioteca activa |
-| B-06 | Se puede filtrar el contenido | Confirmado. Los campos concretos del filtro están pendientes |
-| B-07 | Cada ficha puede marcarse como favorita | Confirmado |
+| B-06 | Se puede filtrar el contenido | Confirmado. Hecho en F4.3 el filtro de favoritos de la biblioteca activa. Los demás campos siguen pendientes |
+| B-07 | Cada ficha puede marcarse como favorita | Confirmado. Hecho en F4.3. El favorito es de la ficha y se conserva al reiniciar |
 | B-08 | Se pueden crear playlists | Confirmado |
 | B-09 | Se pueden crear colecciones | Previsto. Falta definir en qué se diferencian de una playlist |
 | B-10 | Habrá categorías personalizadas | Previsto. Las reglas exactas están pendientes |

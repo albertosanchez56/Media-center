@@ -14,6 +14,14 @@
     />
   </label>
   <div class="view-actions">
+    <button
+      type="button"
+      class="favorites-filter"
+      [attr.aria-pressed]="favoritesOnly()"
+      (click)="toggleFavorites()"
+    >
+      Favoritos
+    </button>
     <div class="view-switch" role="group" aria-label="Presentación">
       <button type="button" [attr.aria-pressed]="view() === 'grid'" (click)="view.set('grid')">Cuadrícula</button>
       <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">Lista</button>
@@ -23,6 +31,10 @@
 </header>
 
 <app-import-panel />
+
+@if (catalog.favoriteError(); as message) {
+  <p class="status" role="alert">{{ message }}</p>
+}
 
 <div class="library-content" [class.is-placeholder]="catalog.cards().length === 0">
   @if (catalog.loading() && catalog.cards().length === 0 && catalog.updating()) {
@@ -39,6 +51,12 @@
       [icon]="library().icon"
       heading="Ninguna ficha coincide"
       text="Prueba con otras palabras."
+    />
+  } @else if (catalog.cards().length === 0 && catalog.hasFavorites()) {
+    <app-empty-state
+      [icon]="library().icon"
+      heading="Ningún favorito en esta biblioteca"
+      text="Las fichas que marques aparecerán aquí."
     />
   } @else if (catalog.cards().length === 0) {
     <app-empty-state
@@ -58,7 +76,19 @@
             }
           </div>
           <div class="text">
-            <h2>{{ shownTitle(card) }}</h2>
+            <div class="title-row">
+              <h2>{{ shownTitle(card) }}</h2>
+              <button
+                type="button"
+                class="favorite"
+                [attr.aria-pressed]="card.favorite"
+                [attr.aria-label]="card.favorite ? 'Quitar de favoritos' : 'Marcar como favorita'"
+                [disabled]="catalog.pendingFavorites().has(card.id)"
+                (click)="toggleFavorite(card)"
+              >
+                <app-icon name="favorite" [filled]="card.favorite" />
+              </button>
+            </div>
             @if (card.artist.trim()) {
               <p class="artist">{{ card.artist }}</p>
             }
