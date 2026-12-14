@@ -103,6 +103,7 @@ class FakeLibrary extends LibraryTransport {
         album: request.album,
         genre: request.genre,
         year: request.year,
+        description: request.description,
       },
     });
   }
@@ -698,6 +699,32 @@ describe('LibraryViewComponent', () => {
     expect(library.calls.at(-1)?.query).toBe('Cancion');
     expect(library.calls.at(-1)?.cursor).toBeNull();
     expect(element.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('Cancion');
+  });
+
+  it('keeps the list when only the description changes', async () => {
+    library.page = { hasMore: false, items: [card(2, 'Cancion', null)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[1]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('.edit-card')!.click();
+    fixture.detectChanges();
+    const area = element.querySelector('textarea') as HTMLTextAreaElement;
+    area.value = 'Solo la descripción\nÑ 🎵';
+    area.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const before = library.calls.length;
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.replace(/\s+/g, ' ').trim() === 'Guardar')!
+      .click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(library.updateCalls.at(-1)?.description).toBe('Solo la descripción\nÑ 🎵');
+    expect(library.updateCalls.at(-1)?.library).toBe('video');
+    expect(library.calls.length).toBe(before);
+    expect(element.querySelector('.detail-description')?.textContent).toBe('Solo la descripción\nÑ 🎵');
   });
 
   it('asks before discarding edits when changing library and then continues', async () => {

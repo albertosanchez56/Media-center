@@ -105,6 +105,21 @@
               </button>
             }
           </label>
+          @if (editsDescription()) {
+            <label>
+              Descripción
+              <textarea
+                [value]="description()"
+                [disabled]="saving() || prompt() !== null"
+                (input)="description.set(read($event))"
+              ></textarea>
+              @if (canRestore('description')) {
+                <button type="button" [disabled]="saving() || prompt() !== null" (click)="restore('description')">
+                  Restaurar descripción
+                </button>
+              }
+            </label>
+          }
           @if (saveError(); as message) {
             <p class="save-error" role="alert">{{ message }}</p>
           }
@@ -141,9 +156,9 @@
             <p>Año: {{ item.year }}</p>
           }
           <button type="button" class="edit-card" [disabled]="coverBusy()" (click)="edit()">Editar</button>
-        }
-        @if (item.description.trim()) {
-          <p class="detail-description">{{ item.description }}</p>
+          @if (item.description.trim()) {
+            <p class="detail-description">{{ item.description }}</p>
+          }
         }
         @if (shownDuration(item); as duration) {
           <p>Duración {{ duration }}</p>

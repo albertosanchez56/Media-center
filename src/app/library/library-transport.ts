@@ -38,6 +38,14 @@ export type FileRecordStatus = 'available' | 'missing' | 'unknown';
 
 export type CoverSource = 'embedded' | 'user' | 'download';
 
+/** Límite de la descripción, en códigos Unicode. Los demás textos siguen en 1024. */
+export const DESCRIPTION_LIMIT = 4096;
+
+/** Cuenta códigos Unicode, igual que `chars()` en Rust. */
+export function descriptionLength(value: string): number {
+  return Array.from(value).length;
+}
+
 export interface LibraryDetail {
   id: number;
   title: string;
@@ -78,6 +86,7 @@ export interface ImportedFields {
   album?: string;
   genre?: string;
   year?: number | null;
+  description?: string;
 }
 
 export interface ItemUpdateRequest {
@@ -93,6 +102,8 @@ export interface ItemUpdateRequest {
   baseAlbum: string;
   baseGenre: string;
   baseYear: number | null;
+  description: string;
+  baseDescription: string;
 }
 
 export interface ItemUpdateResult {

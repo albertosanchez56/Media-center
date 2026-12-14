@@ -131,7 +131,7 @@ La interfaz debe dejar claro que la descarga corresponde a quien usa la aplicaci
 | M-01 | Los datos de la biblioteca se guardan en SQLite | Confirmado |
 | M-02 | Las imágenes se guardan en disco y SQLite guarda su referencia | Confirmado |
 | M-03 | De una canción se pueden editar título, artista, álbum, género, año, portada y la preferencia visual | Confirmado. F5.1 guarda título, artista, álbum, género y año. F5.2 elige y restaura la portada. La preferencia visual no está hecha. La duración real del archivo no es editable: la actualizan el archivo y el motor |
-| M-04 | De un vídeo o una película se pueden editar la información, el póster y la descripción | Confirmado. F5.1 guarda los mismos cinco campos en esas fichas. F5.2 elige y restaura el póster. La descripción sigue en F5.3 |
+| M-04 | De un vídeo o una película se pueden editar la información, el póster y la descripción | Confirmado. F5.1 guarda los mismos cinco campos en esas fichas. F5.2 elige y restaura el póster. F5.3 guarda la descripción en vídeo y película. Una canción no la exige para guardarse |
 | M-05 | Un cambio personalizado prevalece sobre el metadato importado o descargado | Confirmado. F5.1 anota el campo en `user_edited_fields` y no reescribe `imported_snapshot`. Una lectura posterior no pisa ese campo |
 | M-06 | Editar metadatos en la aplicación no modifica el archivo original | Confirmado como comportamiento por defecto. F5.1 no abre ni modifica el archivo. F5.2 tampoco modifica el archivo multimedia |
 | M-07 | Se contempla escribir etiquetas en archivos compatibles como acción opcional | Previsto. La herramienta, los formatos y el momento de ofrecerla están pendientes |

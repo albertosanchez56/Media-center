@@ -14,11 +14,13 @@ import { coverUrl, displayTitle, formatDuration } from '../../library/library-ca
 import {
   CoverChangeRequest,
   CoverUpdateResult,
+  DESCRIPTION_LIMIT,
   FileRecordStatus,
   ImportedFields,
   ItemUpdateRequest,
   LibraryDetail,
   LibraryTransport,
+  descriptionLength,
 } from '../../library/library-transport';
 import { Library, Section } from '../../navigation/navigation';
 import { NavigationService } from '../../navigation/navigation.service';
@@ -31,6 +33,7 @@ interface Draft {
   album: string;
   genre: string;
   year: number | null;
+  description: string;
 }
 
 type LeavePrompt = 'close' | 'section';
@@ -77,6 +80,7 @@ export class ItemDetailComponent {
   protected readonly album = signal('');
   protected readonly genre = signal('');
   protected readonly year = signal('');
+  protected readonly description = signal('');
   private readonly baseline = signal<Draft | null>(null);
   private readonly importedFields = signal<ImportedFields>({});
   private readonly coverFailed = signal(false);
@@ -162,6 +166,7 @@ export class ItemDetailComponent {
     this.album.set(item.album);
     this.genre.set(item.genre);
     this.year.set(item.year === null ? '' : String(item.year));
+    this.description.set(item.description);
     this.baseline.set(this.draftOf(item));
     this.importedFields.set(item.imported);
     this.saveError.set(null);
@@ -197,13 +202,20 @@ export class ItemDetailComponent {
     }
   }
 
-  protected restore(field: 'title' | 'artist' | 'album' | 'genre' | 'year'): void {
+  protected restore(field: 'title' | 'artist' | 'album' | 'genre' | 'year' | 'description'): void {
     if (this.saving() || this.prompt() !== null || !this.canRestore(field)) {
       return;
     }
     const imported = this.importedFields();
     if (field === 'year') {
       this.year.set(imported.year == null ? '' : String(imported.year));
+      return;
+    }
+    if (field === 'description') {
+      if (imported.description === undefined) {
+        return;
+      }
+      this.description.set(imported.description);
       return;
     }
     const value = imported[field];
@@ -213,8 +225,13 @@ export class ItemDetailComponent {
     this.field(field).set(value);
   }
 
-  protected canRestore(field: 'title' | 'artist' | 'album' | 'genre' | 'year'): boolean {
+  protected canRestore(field: 'title' | 'artist' | 'album' | 'genre' | 'year' | 'description'): boolean {
     return Object.prototype.hasOwnProperty.call(this.importedFields(), field);
+  }
+
+  protected editsDescription(): boolean {
+    const id = this.library().id;
+    return id === 'video' || id === 'movie';
   }
 
   protected canRestoreCover(item: LibraryDetail): boolean {
@@ -277,7 +294,8 @@ export class ItemDetailComponent {
       this.artist().trim() !== base.artist ||
       this.album().trim() !== base.album ||
       this.genre().trim() !== base.genre ||
-      year !== base.year
+      year !== base.year ||
+      (this.editsDescription() && this.description().trim() !== base.description)
     );
   }
 
@@ -295,6 +313,11 @@ export class ItemDetailComponent {
       this.saveError.set('El año tiene que estar entre 1000 y 9999.');
       return;
     }
+    const description = this.editsDescription() ? this.description().trim() : base.description;
+    if (this.editsDescription() && descriptionLength(description) > DESCRIPTION_LIMIT) {
+      this.saveError.set('La descripción es demasiado larga.');
+      return;
+    }
     const request: ItemUpdateRequest = {
       id: item.id,
       library: this.library().id,
@@ -308,6 +331,8 @@ export class ItemDetailComponent {
       baseAlbum: base.album,
       baseGenre: base.genre,
       baseYear: base.year,
+      description,
+      baseDescription: base.description,
     };
     this.requestToken += 1;
     const token = this.requestToken;
@@ -341,7 +366,7 @@ export class ItemDetailComponent {
 
   protected read(event: Event): string {
     const target = event.target;
-    return target instanceof HTMLInputElement ? target.value : '';
+    return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ? target.value : '';
   }
 
   protected shownTitle(item: LibraryDetail): string {
@@ -398,6 +423,7 @@ export class ItemDetailComponent {
       album: item.album,
       genre: item.genre,
       year: item.year,
+      description: item.description,
     };
   }
 

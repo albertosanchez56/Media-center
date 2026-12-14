@@ -1,4 +1,5 @@
 //! Guarda título, artista, álbum, género y año de una ficha.
+//! En vídeo y película también guarda la descripción.
 //! No abre el archivo multimedia ni reescribe `imported_snapshot`.
 
 use std::collections::BTreeSet;
@@ -12,6 +13,7 @@ use crate::db::Database;
 use super::{FileRecordStatus, LibraryDetail};
 
 const TEXT_LIMIT: usize = 1024;
+const DESCRIPTION_LIMIT: usize = 4096;
 const EDITABLE: [&str; 5] = ["title", "artist", "album", "genre", "year"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
@@ -26,6 +28,8 @@ pub struct ImportedFields {
     pub genre: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub year: Option<Option<i64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -43,6 +47,8 @@ pub struct ItemUpdateRequest {
     pub base_album: String,
     pub base_genre: String,
     pub base_year: Option<i64>,
+    pub description: String,
+    pub base_description: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,7 +94,12 @@ pub fn imported_from(snapshot: &str) -> ImportedFields {
         album: text_field(&map, "album"),
         genre: text_field(&map, "genre"),
         year: year_field(&map),
+        description: text_field(&map, "description"),
     }
+}
+
+fn edits_description(library: &str) -> bool {
+    matches!(library, "video" | "movie")
 }
 
 pub fn update_item(db: &Database, request: &ItemUpdateRequest) -> Result<ItemUpdateResult, String> {
@@ -112,11 +123,20 @@ fn apply_update(
         return Err("La biblioteca no es válida.".into());
     }
     let draft = Draft {
-        title: trim_text(&request.title, "título")?,
-        artist: trim_text(&request.artist, "artista")?,
-        album: trim_text(&request.album, "álbum")?,
-        genre: trim_text(&request.genre, "género")?,
+        title: trim_text(&request.title, TEXT_LIMIT, "El título es demasiado largo.")?,
+        artist: trim_text(&request.artist, TEXT_LIMIT, "El artista es demasiado largo.")?,
+        album: trim_text(&request.album, TEXT_LIMIT, "El álbum es demasiado largo.")?,
+        genre: trim_text(&request.genre, TEXT_LIMIT, "El género es demasiado largo.")?,
         year: checked_year(request.year)?,
+    };
+    let description = if edits_description(&request.library) {
+        Some(trim_text(
+            &request.description,
+            DESCRIPTION_LIMIT,
+            "La descripción es demasiado larga.",
+        )?)
+    } else {
+        None
     };
     let step = db
         .with_connection(|connection| {
@@ -129,6 +149,7 @@ fn apply_update(
                 || stored.album != request.base_album
                 || stored.genre != request.base_genre
                 || stored.year != request.base_year
+                || description.is_some() && stored.description != request.base_description
             {
                 return Ok(Step::Conflict(detail_from(
                     request.id,
@@ -138,26 +159,49 @@ fn apply_update(
                     &stored.album,
                     &stored.genre,
                     stored.year,
+                    &stored.description,
                 )));
             }
-            let edited = rewrite_protections(&stored.edited, &stored.snapshot, &draft);
-            tx.execute(
-                "UPDATE media_items
-                 SET title = ?1, artist = ?2, album = ?3, genre = ?4, year = ?5,
-                     user_edited_fields = ?6, updated_at = ?7
-                 WHERE id = ?8 AND library = ?9",
-                params![
-                    draft.title,
-                    draft.artist,
-                    draft.album,
-                    draft.genre,
-                    draft.year,
-                    edited,
-                    super::now_iso(),
-                    request.id,
-                    request.library
-                ],
-            )?;
+            let edited = rewrite_protections(&stored.edited, &stored.snapshot, &draft, description.as_deref());
+            let saved_description = description.clone().unwrap_or_else(|| stored.description.clone());
+            if let Some(text) = &description {
+                tx.execute(
+                    "UPDATE media_items
+                     SET title = ?1, artist = ?2, album = ?3, genre = ?4, year = ?5,
+                         description = ?6, user_edited_fields = ?7, updated_at = ?8
+                     WHERE id = ?9 AND library = ?10",
+                    params![
+                        draft.title,
+                        draft.artist,
+                        draft.album,
+                        draft.genre,
+                        draft.year,
+                        text,
+                        edited,
+                        super::now_iso(),
+                        request.id,
+                        request.library
+                    ],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE media_items
+                     SET title = ?1, artist = ?2, album = ?3, genre = ?4, year = ?5,
+                         user_edited_fields = ?6, updated_at = ?7
+                     WHERE id = ?8 AND library = ?9",
+                    params![
+                        draft.title,
+                        draft.artist,
+                        draft.album,
+                        draft.genre,
+                        draft.year,
+                        edited,
+                        super::now_iso(),
+                        request.id,
+                        request.library
+                    ],
+                )?;
+            }
             if fail_before_commit {
                 return Ok(Step::RolledBack);
             }
@@ -170,6 +214,7 @@ fn apply_update(
                 &draft.album,
                 &draft.genre,
                 draft.year,
+                &saved_description,
             )))
         })
         .map_err(|error| error.to_string())?;
@@ -196,6 +241,7 @@ fn detail_from(
     album: &str,
     genre: &str,
     year: Option<i64>,
+    description: &str,
 ) -> LibraryDetail {
     LibraryDetail {
         id,
@@ -204,7 +250,7 @@ fn detail_from(
         album: album.to_string(),
         genre: genre.to_string(),
         year,
-        description: stored.description.clone(),
+        description: description.to_string(),
         duration_ms: stored.duration_ms,
         favorite: stored.favorite,
         cover: stored.cover.clone(),
@@ -272,10 +318,10 @@ fn load_card(
         .optional()
 }
 
-fn trim_text(value: &str, label: &str) -> Result<String, String> {
+fn trim_text(value: &str, limit: usize, too_long: &str) -> Result<String, String> {
     let trimmed = value.trim();
-    if trimmed.chars().count() > TEXT_LIMIT {
-        return Err(format!("El {label} es demasiado largo."));
+    if trimmed.chars().count() > limit {
+        return Err(too_long.to_string());
     }
     Ok(trimmed.to_string())
 }
@@ -316,27 +362,35 @@ fn listed_names(value: &Value) -> BTreeSet<String> {
     }
 }
 
-fn is_editable(name: &str) -> bool {
-    EDITABLE.contains(&name)
+fn is_editable(name: &str, with_description: bool) -> bool {
+    EDITABLE.contains(&name) || (with_description && name == "description")
 }
 
 /// Conserva la forma JSON ya guardada y cualquier nombre que este editor no trata.
-fn rewrite_protections(existing: &str, snapshot: &str, draft: &Draft) -> String {
+/// `description` solo entra cuando la biblioteca es vídeo o película.
+fn rewrite_protections(existing: &str, snapshot: &str, draft: &Draft, description: Option<&str>) -> String {
     let parsed = serde_json::from_str::<Value>(existing).unwrap_or_else(|_| Value::Array(Vec::new()));
     let names = listed_names(&parsed);
     let imported = imported_from(snapshot);
-    let protect = [
+    let with_description = description.is_some();
+    let mut protect = vec![
         ("title", protect_text(names.contains("title"), imported.title.as_deref(), &draft.title)),
         ("artist", protect_text(names.contains("artist"), imported.artist.as_deref(), &draft.artist)),
         ("album", protect_text(names.contains("album"), imported.album.as_deref(), &draft.album)),
         ("genre", protect_text(names.contains("genre"), imported.genre.as_deref(), &draft.genre)),
         ("year", protect_year(names.contains("year"), imported.year, draft.year)),
     ];
+    if let Some(saved) = description {
+        protect.push((
+            "description",
+            protect_text(names.contains("description"), imported.description.as_deref(), saved),
+        ));
+    }
     let rewritten = match parsed {
         Value::Array(items) => {
             let mut kept: Vec<Value> = items
                 .into_iter()
-                .filter(|item| item.as_str().is_none_or(|name| !is_editable(name)))
+                .filter(|item| item.as_str().is_none_or(|name| !is_editable(name, with_description)))
                 .collect();
             for (name, on) in protect {
                 if on {
@@ -348,14 +402,14 @@ fn rewrite_protections(existing: &str, snapshot: &str, draft: &Draft) -> String 
         Value::Object(map) => {
             let mut next = Map::new();
             for (key, value) in &map {
-                if !is_editable(key) {
+                if !is_editable(key, with_description) {
                     next.insert(key.clone(), value.clone());
                 }
             }
-            for (name, on) in protect {
-                if on {
-                    let value = map.get(name).cloned().unwrap_or(Value::Bool(true));
-                    next.insert(name.to_string(), value);
+            for (name, on) in &protect {
+                if *on {
+                    let value = map.get(*name).cloned().unwrap_or(Value::Bool(true));
+                    next.insert((*name).to_string(), value);
                 }
             }
             Value::Object(next)
@@ -460,6 +514,8 @@ mod tests {
             base_album: "Disco".into(),
             base_genre: "Rock".into(),
             base_year: Some(1999),
+            description: "Notas".into(),
+            base_description: "Notas".into(),
         }
     }
 
@@ -802,5 +858,211 @@ mod tests {
         assert_eq!(merged.title, "Personal");
         assert_eq!(merged.artist, "Nuevo");
         assert_eq!(merged.snapshot, incoming.snapshot);
+    }
+
+    #[test]
+    fn music_keeps_an_imported_description_and_its_protection() {
+        let scratch = Scratch::new();
+        let db = database(&scratch);
+        let snapshot = r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999,"description":"Notas"}"#;
+        let id = db
+            .with_connection(|connection| {
+                Ok(insert_item(connection, "music", "Cancion", snapshot, r#"["description","favorite"]"#))
+            })
+            .unwrap();
+        db.with_connection(|connection| {
+            connection.execute("UPDATE media_items SET description = 'Ya importada' WHERE id = ?1", [id])?;
+            Ok(())
+        })
+        .unwrap();
+        let mut change = request(id, "music", "Mia");
+        change.description = "🎵".repeat(5000);
+        change.base_description = "Otra".into();
+        let ItemUpdateResult::Saved { detail } = update_item(&db, &change).unwrap() else {
+            panic!("la descripción no bloquea un guardado de música");
+        };
+        assert_eq!(detail.title, "Mia");
+        assert_eq!(detail.description, "Ya importada");
+        assert_eq!(column(&db, id, "SELECT description FROM media_items WHERE id = ?1"), "Ya importada");
+        assert_eq!(column(&db, id, "SELECT imported_snapshot FROM media_items WHERE id = ?1"), snapshot);
+        let protected = names(&column(&db, id, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        assert!(protected.contains("description"));
+        assert!(protected.contains("favorite"));
+        assert!(protected.contains("title"));
+    }
+
+    #[test]
+    fn a_video_description_keeps_lines_unicode_and_the_other_card() {
+        let scratch = Scratch::new();
+        let media = scratch.path.join("compartido.mp4");
+        fs::write(&media, b"same-bytes").unwrap();
+        let modified = fs::metadata(&media).unwrap().modified().unwrap();
+        let db = database(&scratch);
+        let snapshot = r#"{"title":"Cancion","description":"Notas"}"#;
+        let text = "Línea uno\nÑandú 🎵";
+        let (music, video) = db
+            .with_connection(|connection| {
+                connection
+                    .execute(
+                        "INSERT INTO stored_files (
+                            storage, path, path_key, size_bytes, modified_at, container, status,
+                            created_at, updated_at
+                         ) VALUES ('managed', ?1, 'compartido-f53', 10, ?2, 'mp4', 'available', ?2, ?2)",
+                        params![media.to_string_lossy(), WHEN],
+                    )
+                    .unwrap();
+                let file = connection.last_insert_rowid();
+                let music = insert_item(connection, "music", "Cancion", snapshot, r#"["description"]"#);
+                let video = insert_item(connection, "video", "Personal", snapshot, r#"["title"]"#);
+                connection
+                    .execute("UPDATE media_items SET description = 'Del audio', favorite = 1 WHERE id = ?1", [music])
+                    .unwrap();
+                connection
+                    .execute("UPDATE media_items SET description = 'Notas', favorite = 0 WHERE id = ?1", [video])
+                    .unwrap();
+                for (item, path) in [(music, "embedded/music.jpg"), (video, "embedded/video.jpg")] {
+                    connection
+                        .execute(
+                            "INSERT INTO item_files (media_item_id, stored_file_id, role, created_at)
+                             VALUES (?1, ?2, 'primary', ?3)",
+                            params![item, file, WHEN],
+                        )
+                        .unwrap();
+                    connection
+                        .execute(
+                            "INSERT INTO media_images (
+                                media_item_id, source, relative_path, selected, created_at, updated_at
+                             ) VALUES (?1, 'embedded', ?2, 1, ?3, ?3)",
+                            params![item, path, WHEN],
+                        )
+                        .unwrap();
+                }
+                Ok((music, video))
+            })
+            .unwrap();
+
+        let mut change = request(video, "video", "Personal");
+        change.base_title = "Personal".into();
+        change.description = format!("  {text}  ");
+        let ItemUpdateResult::Saved { detail } = update_item(&db, &change).unwrap() else {
+            panic!("tendría que guardar la descripción");
+        };
+        assert_eq!(detail.description, text);
+        assert_eq!(detail.imported.description.as_deref(), Some("Notas"));
+        assert_eq!(column(&db, video, "SELECT description FROM media_items WHERE id = ?1"), text);
+        assert_eq!(column(&db, video, "SELECT imported_snapshot FROM media_items WHERE id = ?1"), snapshot);
+        assert_eq!(column(&db, music, "SELECT description FROM media_items WHERE id = ?1"), "Del audio");
+        assert_eq!(column(&db, music, "SELECT title FROM media_items WHERE id = ?1"), "Cancion");
+        assert_eq!(column(&db, music, "SELECT CAST(favorite AS TEXT) FROM media_items WHERE id = ?1"), "1");
+        assert_eq!(column(&db, music, "SELECT user_edited_fields FROM media_items WHERE id = ?1"), r#"["description"]"#);
+        let images: Vec<(i64, String)> = db
+            .with_connection(|connection| {
+                let mut statement = connection.prepare(
+                    "SELECT media_item_id, relative_path FROM media_images ORDER BY media_item_id",
+                )?;
+                let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+                rows.collect::<Result<Vec<_>, _>>()
+            })
+            .unwrap();
+        assert_eq!(images, vec![(music, "embedded/music.jpg".into()), (video, "embedded/video.jpg".into())]);
+        let protected = names(&column(&db, video, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        assert!(protected.contains("description"));
+        assert!(protected.contains("title"));
+        assert_eq!(fs::read(&media).unwrap(), b"same-bytes");
+        assert_eq!(fs::metadata(&media).unwrap().modified().unwrap(), modified);
+
+        let edited = column(&db, video, "SELECT user_edited_fields FROM media_items WHERE id = ?1");
+        let current = CardDraft {
+            title: "Cancion".into(),
+            artist: "Artista".into(),
+            album: "Disco".into(),
+            genre: "Rock".into(),
+            year: Some(1999),
+            description: text.into(),
+            duration_ms: Some(1000),
+            snapshot: snapshot.into(),
+            cover: None,
+            tags_read: true,
+        };
+        let incoming = CardDraft {
+            description: "Del archivo".into(),
+            snapshot: snapshot.into(),
+            ..current.clone()
+        };
+        let merged = tags::apply_protected(&current, &edited, &incoming);
+        assert_eq!(merged.description, text);
+
+        let mut empty = request(video, "video", "Personal");
+        empty.base_title = "Personal".into();
+        empty.base_description = text.into();
+        empty.description = "   ".into();
+        update_item(&db, &empty).unwrap();
+        assert_eq!(column(&db, video, "SELECT description FROM media_items WHERE id = ?1"), "");
+        assert!(names(&column(&db, video, "SELECT user_edited_fields FROM media_items WHERE id = ?1")).contains("description"));
+
+        let mut restore = request(video, "video", "Personal");
+        restore.base_title = "Personal".into();
+        restore.base_description = String::new();
+        restore.description = "Notas".into();
+        update_item(&db, &restore).unwrap();
+        assert_eq!(column(&db, video, "SELECT description FROM media_items WHERE id = ?1"), "Notas");
+        let after = names(&column(&db, video, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        assert!(!after.contains("description"));
+        assert!(after.contains("title"));
+
+        db.with_connection(|connection| {
+            connection.execute("UPDATE media_items SET description = 'Ajena' WHERE id = ?1", [video])?;
+            Ok(())
+        })
+        .unwrap();
+        let mut raced = request(video, "video", "Personal");
+        raced.base_title = "Personal".into();
+        raced.base_description = "Notas".into();
+        raced.description = "No llega".into();
+        let ItemUpdateResult::Conflict { detail } = update_item(&db, &raced).unwrap() else {
+            panic!("una descripción más nueva es un conflicto");
+        };
+        assert_eq!(detail.description, "Ajena");
+        assert_eq!(column(&db, video, "SELECT title FROM media_items WHERE id = ?1"), "Personal");
+        assert_eq!(column(&db, video, "SELECT description FROM media_items WHERE id = ?1"), "Ajena");
+
+        db.with_connection(|connection| {
+            connection.execute(
+                "UPDATE media_items SET description = 'Notas', favorite = 1 WHERE id = ?1",
+                [video],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        let mut with_favorite = request(video, "video", "Personal");
+        with_favorite.base_title = "Personal".into();
+        with_favorite.description = "Con favorito".into();
+        let ItemUpdateResult::Saved { detail } = update_item(&db, &with_favorite).unwrap() else {
+            panic!("el favorito no es un conflicto");
+        };
+        assert!(detail.favorite);
+        assert_eq!(detail.description, "Con favorito");
+
+        let long = "á".repeat(DESCRIPTION_LIMIT);
+        let mut accepted = request(video, "video", "Personal");
+        accepted.base_title = "Personal".into();
+        accepted.base_description = "Con favorito".into();
+        accepted.description = long.clone();
+        update_item(&db, &accepted).unwrap();
+        assert_eq!(column(&db, video, "SELECT description FROM media_items WHERE id = ?1").chars().count(), DESCRIPTION_LIMIT);
+
+        let mut rejected = request(video, "video", "Personal");
+        rejected.base_title = "Personal".into();
+        rejected.base_description = long;
+        rejected.description = "á".repeat(DESCRIPTION_LIMIT + 1);
+        let error = update_item(&db, &rejected).unwrap_err();
+        assert_eq!(error, "La descripción es demasiado larga.");
+        assert_eq!(
+            column(&db, video, "SELECT description FROM media_items WHERE id = ?1").chars().count(),
+            DESCRIPTION_LIMIT
+        );
+        assert_eq!(column(&db, music, "SELECT description FROM media_items WHERE id = ?1"), "Del audio");
+        assert_eq!(fs::read(&media).unwrap(), b"same-bytes");
+        assert_eq!(fs::metadata(&media).unwrap().modified().unwrap(), modified);
     }
 }

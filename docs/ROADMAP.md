@@ -1,13 +1,13 @@
 # Media Center — Hoja de ruta
 
 Estado del documento: planificación inicial. El desarrollo ha empezado con la fase 1 y el esquema de datos está aprobado.  
-Última actualización: 2026-11-30.
+Última actualización: 2026-12-14.
 
 Cada tarea es un incremento pequeño. No se inicia una tarea hasta cerrar las decisiones de las que depende. El seguimiento vivo está en [PROGRESS.md](PROGRESS.md).
 
 Leyenda de estados: pendiente, bloqueada, en curso, hecha.
 
-Las tareas hechas de la fase 0 son documentación. F1.1 dejó una aplicación de escritorio vacía. F1.2 añadió un comando de prueba de Rust invocado desde la interfaz. F1.3 colocó el armazón visual de cuatro zonas sin datos reales. F1.4 y F1.5 estudiaron la integración de libmpv en el diagnóstico de desarrollo y eligieron libmpv dentro del proceso (DC-17). F3.1 permite elegir archivos o una carpeta y la biblioteca de destino. F3.2 los copia o los mueve a la carpeta administrada y crea la ficha principal. F3.3 rellena esa ficha con las etiquetas que el archivo ya trae y guarda la portada incrustada cuando el formato se puede leer. F4.1 muestra las fichas de Música, Vídeos y Películas en lista y en cuadrícula. F4.2 filtra la biblioteca activa por título, artista o álbum. F4.3 marca cada ficha como favorita y filtra la biblioteca activa por esas fichas. La edición, la reproducción y las descargas para la persona usuaria no han empezado.
+Las tareas hechas de la fase 0 son documentación. F1.1 dejó una aplicación de escritorio vacía. F1.2 añadió un comando de prueba de Rust invocado desde la interfaz. F1.3 colocó el armazón visual de cuatro zonas sin datos reales. F1.4 y F1.5 estudiaron la integración de libmpv en el diagnóstico de desarrollo y eligieron libmpv dentro del proceso (DC-17). F3.1 permite elegir archivos o una carpeta y la biblioteca de destino. F3.2 los copia o los mueve a la carpeta administrada y crea la ficha principal. F3.3 rellena esa ficha con las etiquetas que el archivo ya trae y guarda la portada incrustada cuando el formato se puede leer. F4.1 muestra las fichas de Música, Vídeos y Películas en lista y en cuadrícula. F4.2 filtra la biblioteca activa por título, artista o álbum. F4.3 marca cada ficha como favorita y filtra la biblioteca activa por esas fichas. La edición de los campos de la ficha, la portada y la descripción de un vídeo o una película están hechas. La preferencia visual, la reproducción y las descargas para la persona usuaria no han empezado.
 
 ## Fase 0 — Cerrar la planificación
 
@@ -278,9 +278,9 @@ Objetivo: corregir la información de la ficha sin tocar el archivo.
 
 ### F5.3 Completar información de vídeo y película
 
-- **Estado:** bloqueada
+- **Estado:** hecha el 2026-12-14
 - **Depende de:** F5.1
-- **Descripción:** Editar la descripción de un vídeo o una película. El póster de esas fichas se elige y se restaura con F5.2.
+- **Descripción:** En Vídeos y Películas, el editor de la ficha también guarda la descripción. Música no muestra ese campo: un guardado de título, artista, álbum, género o año no la exige, no la borra y no cambia la protección que ya tuviera. `library_update_item` la escribe en la misma transacción `IMMEDIATE`, con la misma comparación de partida y la misma lista `user_edited_fields`. No reescribe `imported_snapshot` y no abre el archivo. Vacía es válida. Más de 4096 caracteres, contados como códigos Unicode, no se escribe y se avisa. Los saltos de línea interiores se conservan. Restaurar devuelve el valor de la instantánea y quita solo ese nombre. Un cambio solo de descripción actualiza el detalle y no recarga el listado. El póster sigue siendo la imagen seleccionada de F5.2. No empieza la fase 6.
 - **Criterios de aceptación:**
   - La descripción se conserva en SQLite, asociada a esa ficha.
   - Una canción no exige descripción para poderse guardar.
@@ -632,7 +632,7 @@ Podrán entrar en una hoja de ruta posterior cuando se decida abordarlas.
 
 1. La documentación de planificación queda en F0.1, F0.2, F0.3 y F0.4. El esquema inicial está aprobado y la migración 1 ya está creada.
 2. La fase 1 está hecha: ventana, puente, armazón e integración de libmpv dentro del proceso (DC-17).
-3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. F4.2 filtra esa biblioteca por título, artista o álbum. F4.3 marca favoritos y filtra la biblioteca activa por ellos. F4.4 abre la ficha y muestra sus datos, su imagen y el estado ya registrado del archivo, sin comprobar el disco. F5.1 edita título, artista, álbum, género y año de la ficha sin tocar el archivo. F5.2 elige y restaura la portada o el póster de esa ficha. La descripción sigue en F5.3. La detección de archivos ausentes sigue en F9.1. La escritura de etiquetas sigue en DP-11.
+3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. F4.2 filtra esa biblioteca por título, artista o álbum. F4.3 marca favoritos y filtra la biblioteca activa por ellos. F4.4 abre la ficha y muestra sus datos, su imagen y el estado ya registrado del archivo, sin comprobar el disco. F5.1 edita título, artista, álbum, género y año de la ficha sin tocar el archivo. F5.2 elige y restaura la portada o el póster de esa ficha. F5.3 guarda la descripción de un vídeo o una película. La detección de archivos ausentes sigue en F9.1. La escritura de etiquetas sigue en DP-11.
 4. Importar, consultar, editar y crear playlists (fases 3 a 6).
 5. Completar la reproducción y el vídeo asociado (fases 7 y 8) con la integración ya elegida.
 6. Añadir la reconciliación de archivos y las descargas por lotes (fases 9 y 10).

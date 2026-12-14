@@ -8,6 +8,7 @@ import {
   LibraryDetail,
   LibraryTransport,
   SetCoverRequest,
+  descriptionLength,
 } from '../../library/library-transport';
 import { LIBRARIES } from '../../navigation/navigation';
 import { NavigationService } from '../../navigation/navigation.service';
@@ -111,6 +112,7 @@ function saved(request: ItemUpdateRequest): ItemUpdateResult {
       album: request.album,
       genre: request.genre,
       year: request.year,
+      description: request.description,
     },
   };
 }
@@ -131,11 +133,14 @@ describe('ItemDetailComponent', () => {
     }).compileComponents();
   });
 
-  async function openEditor(item = detail()): Promise<{ fixture: ReturnType<typeof TestBed.createComponent<ItemDetailComponent>>; element: HTMLElement }> {
+  async function openEditor(
+    item = detail(),
+    library = LIBRARIES[0],
+  ): Promise<{ fixture: ReturnType<typeof TestBed.createComponent<ItemDetailComponent>>; element: HTMLElement }> {
     const fixture = TestBed.createComponent(ItemDetailComponent);
     fixture.componentRef.setInput('phase', 'ready');
     fixture.componentRef.setInput('item', item);
-    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    fixture.componentRef.setInput('library', library);
     fixture.componentRef.setInput('error', null);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -279,5 +284,48 @@ describe('ItemDetailComponent', () => {
     expect(element.textContent).toContain('La portada de la ficha cambió. No se ha guardado la imagen.');
     expect(changes[0].cover).toBe('user/ajena.png');
     expect(element.textContent).toContain('Restaurar portada');
+  });
+
+  it('edits a video description and leaves the song without that field', async () => {
+    const music = await openEditor();
+    expect(music.element.querySelector('textarea')).toBeNull();
+    expect(music.element.textContent).not.toContain('Restaurar descripción');
+
+    const imported = 'Línea uno\nÑandú 🎵';
+    const { fixture, element } = await openEditor(
+      detail({
+        description: 'Cambiada',
+        imported: { title: 'Cancion', description: imported },
+      }),
+      LIBRARIES[1],
+    );
+    const area = element.querySelector('textarea') as HTMLTextAreaElement;
+    expect(area.value).toBe('Cambiada');
+    expect(descriptionLength('á🎵')).toBe(2);
+    button(element, 'Restaurar descripción').click();
+    fixture.detectChanges();
+    expect(area.value).toBe(imported);
+
+    area.value = '🎵'.repeat(4097);
+    area.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button(element, 'Guardar').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(library.updateCalls).toEqual([]);
+    expect(element.textContent).toContain('La descripción es demasiado larga.');
+
+    area.value = `  ${imported}  `;
+    area.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button(element, 'Guardar').click();
+    await fixture.whenStable();
+    expect(library.updateCalls).toHaveLength(1);
+    expect(library.updateCalls[0].library).toBe('video');
+    expect(library.updateCalls[0].description).toBe(imported);
+    expect(library.updateCalls[0].baseDescription).toBe('Cambiada');
+
+    const movie = await openEditor(detail(), LIBRARIES[2]);
+    expect(movie.element.querySelector('textarea')).not.toBeNull();
   });
 });
