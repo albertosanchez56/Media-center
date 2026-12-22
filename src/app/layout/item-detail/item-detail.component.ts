@@ -63,6 +63,7 @@ export class ItemDetailComponent {
   readonly favoritePending = input(false);
 
   readonly closed = output<void>();
+  readonly paneContinued = output<void>();
   readonly retry = output<void>();
   readonly favoriteToggle = output<void>();
   readonly saved = output<LibraryDetail>();
@@ -85,6 +86,7 @@ export class ItemDetailComponent {
   private readonly importedFields = signal<ImportedFields>({});
   private readonly coverFailed = signal(false);
   private pendingSection: Section | null = null;
+  private pendingPane = false;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -122,6 +124,19 @@ export class ItemDetailComponent {
     return true;
   }
 
+  blockPane(): boolean {
+    if (this.saving() || this.coverBusy()) {
+      return true;
+    }
+    if (!this.hasPendingChanges()) {
+      return false;
+    }
+    this.pendingSection = null;
+    this.pendingPane = true;
+    this.prompt.set('close');
+    return true;
+  }
+
   interceptEscape(event: Event): boolean {
     if (this.prompt() !== null) {
       event.preventDefault();
@@ -135,6 +150,7 @@ export class ItemDetailComponent {
     if (this.hasPendingChanges()) {
       event.preventDefault();
       this.pendingSection = null;
+      this.pendingPane = false;
       this.prompt.set('close');
       return true;
     }
@@ -150,6 +166,7 @@ export class ItemDetailComponent {
     }
     if (this.hasPendingChanges()) {
       this.pendingSection = null;
+      this.pendingPane = false;
       this.prompt.set('close');
       return;
     }
@@ -183,6 +200,7 @@ export class ItemDetailComponent {
   protected keepEditing(): void {
     this.prompt.set(null);
     this.pendingSection = null;
+    this.pendingPane = false;
   }
 
   protected discardAndContinue(): void {
@@ -190,8 +208,10 @@ export class ItemDetailComponent {
       return;
     }
     const section = this.pendingSection;
-    const closing = this.prompt() === 'close';
+    const closing = this.prompt() === 'close' && !this.pendingPane;
+    const pane = this.pendingPane;
     this.pendingSection = null;
+    this.pendingPane = false;
     this.prompt.set(null);
     this.stopEditing();
     if (section !== null) {
@@ -199,6 +219,9 @@ export class ItemDetailComponent {
     }
     if (closing) {
       this.closed.emit();
+    }
+    if (pane) {
+      this.paneContinued.emit();
     }
   }
 
@@ -476,6 +499,7 @@ export class ItemDetailComponent {
     this.editing.set(false);
     this.prompt.set(null);
     this.pendingSection = null;
+    this.pendingPane = false;
     this.baseline.set(null);
     this.saveError.set(null);
     this.requestToken += 1;

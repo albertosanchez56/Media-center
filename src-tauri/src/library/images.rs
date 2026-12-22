@@ -93,7 +93,11 @@ fn set_cover_inner(
     finish(db, &request.library, request.id, step, images)
 }
 
-pub fn restore_cover(db: &Database, images: &Path, request: &RestoreCoverRequest) -> Result<CoverUpdateResult, String> {
+pub fn restore_cover(
+    db: &Database,
+    images: &Path,
+    request: &RestoreCoverRequest,
+) -> Result<CoverUpdateResult, String> {
     valid_library(&request.library)?;
     let step = apply_restore(db, images, request);
     finish(db, &request.library, request.id, step, images)
@@ -171,7 +175,11 @@ fn apply_user(
     .map_err(|error| error.to_string())
 }
 
-fn apply_restore(db: &Database, images: &Path, request: &RestoreCoverRequest) -> Result<Step, String> {
+fn apply_restore(
+    db: &Database,
+    images: &Path,
+    request: &RestoreCoverRequest,
+) -> Result<Step, String> {
     db.with_connection(|connection| {
         let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         if !card_exists(&tx, request.id, &request.library)? {
@@ -184,7 +192,9 @@ fn apply_restore(db: &Database, images: &Path, request: &RestoreCoverRequest) ->
         let Some((image_id, relative)) = embedded_cover(&tx, request.id)? else {
             return Ok(Step::NoEmbedded);
         };
-        if current.source == Some(CoverSource::Embedded) && current.path.as_deref() == Some(relative.as_str()) {
+        if current.source == Some(CoverSource::Embedded)
+            && current.path.as_deref() == Some(relative.as_str())
+        {
             return Ok(Step::Saved(Vec::new()));
         }
         if !readable_image(images, &relative) {
@@ -221,7 +231,8 @@ fn read_chosen(path: &Path) -> Result<Vec<u8>, String> {
     if path.as_os_str().is_empty() || is_reparse_point(path) {
         return Err("No se puede usar este archivo.".into());
     }
-    let metadata = fs::symlink_metadata(path).map_err(|_| "No se ha podido leer la imagen.".to_string())?;
+    let metadata =
+        fs::symlink_metadata(path).map_err(|_| "No se ha podido leer la imagen.".to_string())?;
     if !metadata.is_file() {
         return Err("No se puede usar este archivo.".into());
     }
@@ -238,12 +249,23 @@ fn read_chosen(path: &Path) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-fn same_base(current: &Selected, base_path: &Option<String>, base_source: Option<CoverSource>) -> bool {
-    let path = base_path.as_ref().map(|value| value.trim()).filter(|value| !value.is_empty());
+fn same_base(
+    current: &Selected,
+    base_path: &Option<String>,
+    base_source: Option<CoverSource>,
+) -> bool {
+    let path = base_path
+        .as_ref()
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty());
     current.path.as_deref() == path && current.source == base_source
 }
 
-fn card_exists(connection: &rusqlite::Connection, id: i64, library: &str) -> rusqlite::Result<bool> {
+fn card_exists(
+    connection: &rusqlite::Connection,
+    id: i64,
+    library: &str,
+) -> rusqlite::Result<bool> {
     let count: i64 = connection.query_row(
         "SELECT COUNT(*) FROM media_items WHERE id = ?1 AND library = ?2",
         params![id, library],
@@ -262,10 +284,17 @@ fn selected_cover(connection: &rusqlite::Connection, id: i64) -> rusqlite::Resul
         )
         .optional()?;
     let Some((path, source)) = found else {
-        return Ok(Selected { path: None, source: None });
+        return Ok(Selected {
+            path: None,
+            source: None,
+        });
     };
-    let source = cover_source_from(Some(source)).map_err(|_| rusqlite::Error::InvalidColumnName("source".into()))?;
-    Ok(Selected { path: Some(path), source })
+    let source = cover_source_from(Some(source))
+        .map_err(|_| rusqlite::Error::InvalidColumnName("source".into()))?;
+    Ok(Selected {
+        path: Some(path),
+        source,
+    })
 }
 
 fn user_paths(connection: &rusqlite::Connection, id: i64) -> rusqlite::Result<Vec<String>> {
@@ -276,7 +305,10 @@ fn user_paths(connection: &rusqlite::Connection, id: i64) -> rusqlite::Result<Ve
     rows.collect()
 }
 
-fn embedded_cover(connection: &rusqlite::Connection, id: i64) -> rusqlite::Result<Option<(i64, String)>> {
+fn embedded_cover(
+    connection: &rusqlite::Connection,
+    id: i64,
+) -> rusqlite::Result<Option<(i64, String)>> {
     connection
         .query_row(
             "SELECT id, relative_path FROM media_images
@@ -298,7 +330,10 @@ fn selected_count(connection: &rusqlite::Connection, id: i64) -> rusqlite::Resul
 
 fn fresh_stem() -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(1);
-    let ticks = SystemTime::now().duration_since(UNIX_EPOCH).map(|duration| duration.as_nanos()).unwrap_or(0);
+    let ticks = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
     let number = COUNTER.fetch_add(1, Ordering::Relaxed);
     format!("card-{ticks}-{number}")
 }
@@ -341,7 +376,10 @@ mod tests {
     }
 
     fn jpeg() -> Vec<u8> {
-        vec![0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00, 0xFF, 0xD9]
+        vec![
+            0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11,
+            0x00, 0xFF, 0xD9,
+        ]
     }
 
     fn database(scratch: &Scratch) -> Database {
@@ -393,13 +431,21 @@ mod tests {
                 "SELECT source, relative_path, selected FROM media_images
                  WHERE media_item_id = ?1 ORDER BY id",
             )?;
-            let rows = statement.query_map(params![item], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+            let rows = statement.query_map(params![item], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })?;
             rows.collect()
         })
         .unwrap()
     }
 
-    fn request(id: i64, library: &str, path: &Path, cover: Option<&str>, source: Option<CoverSource>) -> SetCoverRequest {
+    fn request(
+        id: i64,
+        library: &str,
+        path: &Path,
+        cover: Option<&str>,
+        source: Option<CoverSource>,
+    ) -> SetCoverRequest {
         SetCoverRequest {
             id,
             library: library.into(),
@@ -424,8 +470,15 @@ mod tests {
         let db = database(&scratch);
         let item = insert_card(&db, "music", "Cancion");
         let chosen = write_image(&scratch, "nota.txt", &jpeg());
-        let saved = set_cover(&db, &scratch.images(), &request(item, "music", &chosen, None, None)).unwrap();
-        let CoverUpdateResult::Saved { detail } = saved else { panic!("conflicto"); };
+        let saved = set_cover(
+            &db,
+            &scratch.images(),
+            &request(item, "music", &chosen, None, None),
+        )
+        .unwrap();
+        let CoverUpdateResult::Saved { detail } = saved else {
+            panic!("conflicto");
+        };
         assert_eq!(detail.selected_cover_source, Some(CoverSource::User));
         assert!(!detail.has_embedded_cover);
         let cover = detail.cover.unwrap();
@@ -446,21 +499,44 @@ mod tests {
         fs::write(&media, b"audio").unwrap();
         let before = fs::metadata(&media).unwrap();
         let chosen = write_image(&scratch, "portada.png", &jpeg());
-        let saved = set_cover(&db, &scratch.images(), &request(item, "video", &chosen, Some("embedded/old.jpg"), Some(CoverSource::Embedded))).unwrap();
-        let CoverUpdateResult::Saved { detail } = saved else { panic!("conflicto"); };
+        let saved = set_cover(
+            &db,
+            &scratch.images(),
+            &request(
+                item,
+                "video",
+                &chosen,
+                Some("embedded/old.jpg"),
+                Some(CoverSource::Embedded),
+            ),
+        )
+        .unwrap();
+        let CoverUpdateResult::Saved { detail } = saved else {
+            panic!("conflicto");
+        };
         assert_eq!(detail.selected_cover_source, Some(CoverSource::User));
         assert!(detail.has_embedded_cover);
         let stored = rows(&db, item);
         assert_eq!(stored.len(), 2);
         assert_eq!(stored[0], ("embedded".into(), "embedded/old.jpg".into(), 0));
         assert_eq!(stored[1].2, 1);
-        assert_eq!(fs::read(scratch.images().join("embedded/old.jpg")).unwrap(), b"embedded-bytes");
+        assert_eq!(
+            fs::read(scratch.images().join("embedded/old.jpg")).unwrap(),
+            b"embedded-bytes"
+        );
         let after = fs::metadata(&media).unwrap();
         assert_eq!(before.len(), after.len());
         assert_eq!(before.modified().unwrap(), after.modified().unwrap());
         let user_path = stored[1].1.clone();
-        let restored = restore_cover(&db, &scratch.images(), &restore_for(item, "video", Some(&user_path), Some(CoverSource::User))).unwrap();
-        let CoverUpdateResult::Saved { detail } = restored else { panic!("conflicto"); };
+        let restored = restore_cover(
+            &db,
+            &scratch.images(),
+            &restore_for(item, "video", Some(&user_path), Some(CoverSource::User)),
+        )
+        .unwrap();
+        let CoverUpdateResult::Saved { detail } = restored else {
+            panic!("conflicto");
+        };
         assert_eq!(detail.cover.as_deref(), Some("embedded/old.jpg"));
         assert_eq!(detail.selected_cover_source, Some(CoverSource::Embedded));
         let again = rows(&db, item);
@@ -468,12 +544,27 @@ mod tests {
         assert_eq!(again[1].0, "user");
         assert_eq!(again[1].2, 0);
         assert!(scratch.images().join(&user_path).is_file());
-        let repeated = restore_cover(&db, &scratch.images(), &restore_for(item, "video", Some("embedded/old.jpg"), Some(CoverSource::Embedded))).unwrap();
+        let repeated = restore_cover(
+            &db,
+            &scratch.images(),
+            &restore_for(
+                item,
+                "video",
+                Some("embedded/old.jpg"),
+                Some(CoverSource::Embedded),
+            ),
+        )
+        .unwrap();
         assert!(matches!(repeated, CoverUpdateResult::Saved { .. }));
         assert_eq!(rows(&db, item).iter().filter(|row| row.2 == 1).count(), 1);
     }
 
-    fn restore_for(id: i64, library: &str, cover: Option<&str>, source: Option<CoverSource>) -> RestoreCoverRequest {
+    fn restore_for(
+        id: i64,
+        library: &str,
+        cover: Option<&str>,
+        source: Option<CoverSource>,
+    ) -> RestoreCoverRequest {
         RestoreCoverRequest {
             id,
             library: library.into(),
@@ -492,11 +583,20 @@ mod tests {
         place_embedded(&scratch, "embedded/old.jpg");
         fs::create_dir_all(scratch.images().join("user")).unwrap();
         fs::write(scratch.images().join("user/one.jpg"), b"one").unwrap();
-        let stale = restore_cover(&db, &scratch.images(), &restore(item, Some("embedded/old.jpg"), Some(CoverSource::Embedded))).unwrap();
+        let stale = restore_cover(
+            &db,
+            &scratch.images(),
+            &restore(item, Some("embedded/old.jpg"), Some(CoverSource::Embedded)),
+        )
+        .unwrap();
         assert!(matches!(stale, CoverUpdateResult::Conflict { .. }));
         assert_eq!(rows(&db, item)[1].2, 1);
         fs::remove_file(scratch.images().join("embedded/old.jpg")).unwrap();
-        let missing = restore_cover(&db, &scratch.images(), &restore(item, Some("user/one.jpg"), Some(CoverSource::User)));
+        let missing = restore_cover(
+            &db,
+            &scratch.images(),
+            &restore(item, Some("user/one.jpg"), Some(CoverSource::User)),
+        );
         assert_eq!(missing.unwrap_err(), "La portada incrustada ya no está.");
         assert_eq!(rows(&db, item)[1].2, 1);
     }
@@ -512,16 +612,39 @@ mod tests {
         place_embedded(&scratch, "embedded/music.jpg");
         place_embedded(&scratch, "embedded/video.jpg");
         db.with_connection(|connection| {
-            connection.execute("UPDATE media_items SET favorite = 1, updated_at = ?1 WHERE id = ?2", params![WHEN, music])
+            connection.execute(
+                "UPDATE media_items SET favorite = 1, updated_at = ?1 WHERE id = ?2",
+                params![WHEN, music],
+            )
         })
         .unwrap();
         let chosen = write_image(&scratch, "otra.jpg", &jpeg());
-        let saved = set_cover(&db, &scratch.images(), &request(music, "music", &chosen, Some("embedded/music.jpg"), Some(CoverSource::Embedded))).unwrap();
+        let saved = set_cover(
+            &db,
+            &scratch.images(),
+            &request(
+                music,
+                "music",
+                &chosen,
+                Some("embedded/music.jpg"),
+                Some(CoverSource::Embedded),
+            ),
+        )
+        .unwrap();
         assert!(matches!(saved, CoverUpdateResult::Saved { .. }));
-        assert_eq!(rows(&db, video), vec![("embedded".into(), "embedded/video.jpg".into(), 1)]);
-        let snapshot: String = db.with_connection(|connection| {
-            connection.query_row("SELECT imported_snapshot || user_edited_fields FROM media_items WHERE id = ?1", [music], |row| row.get(0))
-        }).unwrap();
+        assert_eq!(
+            rows(&db, video),
+            vec![("embedded".into(), "embedded/video.jpg".into(), 1)]
+        );
+        let snapshot: String = db
+            .with_connection(|connection| {
+                connection.query_row(
+                    "SELECT imported_snapshot || user_edited_fields FROM media_items WHERE id = ?1",
+                    [music],
+                    |row| row.get(0),
+                )
+            })
+            .unwrap();
         assert_eq!(snapshot, "{\"title\":\"Cancion\"}{}");
     }
 
@@ -531,22 +654,55 @@ mod tests {
         let db = database(&scratch);
         let item = insert_card(&db, "music", "Cancion");
         let text = write_image(&scratch, "mala.jpg", b"hola");
-        assert!(set_cover(&db, &scratch.images(), &request(item, "music", &text, None, None)).is_err());
+        assert!(
+            set_cover(
+                &db,
+                &scratch.images(),
+                &request(item, "music", &text, None, None)
+            )
+            .is_err()
+        );
         let cut = write_image(&scratch, "corta.jpg", &jpeg()[..10]);
         assert_eq!(
-            set_cover(&db, &scratch.images(), &request(item, "music", &cut, None, None)).unwrap_err(),
+            set_cover(
+                &db,
+                &scratch.images(),
+                &request(item, "music", &cut, None, None)
+            )
+            .unwrap_err(),
             "La imagen está incompleta o dañada."
         );
         let huge = scratch.path.join("grande.jpg");
-        File::create(&huge).unwrap().set_len(COVER_LIMIT as u64 + 1).unwrap();
+        File::create(&huge)
+            .unwrap()
+            .set_len(COVER_LIMIT as u64 + 1)
+            .unwrap();
         assert_eq!(
-            set_cover(&db, &scratch.images(), &request(item, "music", &huge, None, None)).unwrap_err(),
+            set_cover(
+                &db,
+                &scratch.images(),
+                &request(item, "music", &huge, None, None)
+            )
+            .unwrap_err(),
             "La imagen supera 8 MiB."
         );
         let missing = scratch.path.join("ausente.jpg");
-        assert!(set_cover(&db, &scratch.images(), &request(item, "music", &missing, None, None)).is_err());
+        assert!(
+            set_cover(
+                &db,
+                &scratch.images(),
+                &request(item, "music", &missing, None, None)
+            )
+            .is_err()
+        );
         assert!(rows(&db, item).is_empty());
-        assert!(!scratch.images().join("user").exists() || fs::read_dir(scratch.images().join("user")).unwrap().next().is_none());
+        assert!(
+            !scratch.images().join("user").exists()
+                || fs::read_dir(scratch.images().join("user"))
+                    .unwrap()
+                    .next()
+                    .is_none()
+        );
     }
 
     #[test]
@@ -559,11 +715,20 @@ mod tests {
         let error = set_cover_uncommitted(
             &db,
             &scratch.images(),
-            &request(item, "movie", &chosen, Some("embedded/old.jpg"), Some(CoverSource::Embedded)),
+            &request(
+                item,
+                "movie",
+                &chosen,
+                Some("embedded/old.jpg"),
+                Some(CoverSource::Embedded),
+            ),
         )
         .unwrap_err();
         assert_eq!(error, "No se ha podido guardar la portada.");
-        assert_eq!(rows(&db, item), vec![("embedded".into(), "embedded/old.jpg".into(), 1)]);
+        assert_eq!(
+            rows(&db, item),
+            vec![("embedded".into(), "embedded/old.jpg".into(), 1)]
+        );
         let user_dir = scratch.images().join("user");
         if user_dir.exists() {
             assert!(fs::read_dir(&user_dir).unwrap().next().is_none());
@@ -583,7 +748,18 @@ mod tests {
         let db = database(&scratch);
         let item = insert_card(&db, "music", "Cancion");
         let chosen = write_image(&scratch, "nueva.jpg", &jpeg());
-        let conflict = set_cover(&db, &scratch.images(), &request(item, "music", &chosen, Some("user/otra.jpg"), Some(CoverSource::User))).unwrap();
+        let conflict = set_cover(
+            &db,
+            &scratch.images(),
+            &request(
+                item,
+                "music",
+                &chosen,
+                Some("user/otra.jpg"),
+                Some(CoverSource::User),
+            ),
+        )
+        .unwrap();
         assert!(matches!(conflict, CoverUpdateResult::Conflict { .. }));
         assert!(rows(&db, item).is_empty());
         let user_dir = scratch.images().join("user");

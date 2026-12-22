@@ -1,166 +1,204 @@
-<header class="view-header">
-  <span class="view-icon"><app-icon [name]="library().icon" /></span>
-  <div class="view-titles">
-    <p class="eyebrow">Biblioteca</p>
-    <h1>{{ library().name }}</h1>
-  </div>
-  <label class="search">
-    <input
-      type="search"
-      aria-label="Buscar en esta biblioteca"
-      placeholder="Buscar en esta biblioteca"
-      [value]="query()"
-      (input)="onSearch(searchValue($event))"
-    />
-  </label>
-  <div class="view-actions">
-    <button
-      type="button"
-      class="favorites-filter"
-      [attr.aria-pressed]="favoritesOnly()"
-      (click)="toggleFavorites()"
-    >
-      Favoritos
-    </button>
-    <div class="view-switch" role="group" aria-label="Presentación">
-      <button type="button" [attr.aria-pressed]="view() === 'grid'" (click)="view.set('grid')">Cuadrícula</button>
-      <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">Lista</button>
-    </div>
-    <button type="button" class="import-button" (click)="openImport()">Importar</button>
-    <button type="button" (click)="startSelect()" [disabled]="selecting()">Añadir a playlist</button>
-  </div>
-</header>
+<div class="pane-switch" role="group" aria-label="Vista de la biblioteca">
+  <button type="button" [attr.aria-pressed]="pane() === 'library'" (click)="showPane('library')">Biblioteca</button>
+  <button type="button" [attr.aria-pressed]="pane() === 'collections'" (click)="showPane('collections')">Colecciones</button>
+</div>
 
-@if (selecting()) {
-  <div class="playlist-select" role="region" aria-label="Añadir fichas a una playlist">
-    <p>{{ selectedIds().length }} fichas seleccionadas</p>
-    <label>
-      Playlist
-      <select [value]="destinationId() ?? ''" (change)="onDestination($event)">
-        @for (playlist of libraryPlaylists(); track playlist.id) {
-          <option [value]="playlist.id" [selected]="playlist.id === destinationId()">{{ playlist.name }}</option>
-        }
-      </select>
+<div class="library-pane" [hidden]="pane() !== 'library'">
+  <header class="view-header">
+    <span class="view-icon"><app-icon [name]="library().icon" /></span>
+    <div class="view-titles">
+      <p class="eyebrow">Biblioteca</p>
+      <h1>{{ library().name }}</h1>
+    </div>
+    <label class="search">
+      <input
+        type="search"
+        aria-label="Buscar en esta biblioteca"
+        placeholder="Buscar en esta biblioteca"
+        [value]="query()"
+        (input)="onSearch(searchValue($event))"
+      />
     </label>
-    <button type="button" (click)="confirmAdd()" [disabled]="selectedIds().length === 0 || destinationId() === null || adding()">
-      Añadir
-    </button>
-    <button type="button" (click)="cancelSelect()" [disabled]="adding()">Cancelar</button>
-    @if (libraryPlaylists().length === 0) {
-      <p>No hay playlists de esta biblioteca.</p>
-    }
-    @if (addError(); as message) {
-      <p role="alert">{{ message }}</p>
-    }
-  </div>
-}
-
-<app-import-panel />
-
-@if (catalog.favoriteError(); as message) {
-  <p class="status" role="alert">{{ message }}</p>
-}
-
-<div class="library-content" [class.is-placeholder]="!detailOpen() && catalog.cards().length === 0">
-  <div class="library-results" [hidden]="detailOpen()">
-  @if (catalog.loading() && catalog.cards().length === 0 && catalog.updating()) {
-    <p class="status is-quiet" role="status">Actualizando los resultados…</p>
-  } @else if (catalog.loading() && catalog.cards().length === 0) {
-    <p class="status" role="status">Cargando la biblioteca…</p>
-  } @else if (catalog.error() && catalog.cards().length === 0) {
-    <div class="status">
-      <p role="alert">{{ catalog.error() }}</p>
-      <button type="button" (click)="retry()">Reintentar</button>
+    <div class="view-actions">
+      <button
+        type="button"
+        class="favorites-filter"
+        [attr.aria-pressed]="favoritesOnly()"
+        (click)="toggleFavorites()"
+      >
+        Favoritos
+      </button>
+      <div class="view-switch" role="group" aria-label="Presentación">
+        <button type="button" [attr.aria-pressed]="view() === 'grid'" (click)="view.set('grid')">Cuadrícula</button>
+        <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">Lista</button>
+      </div>
+      <button type="button" class="import-button" (click)="openImport()">Importar</button>
+      <button type="button" (click)="startSelect()" [disabled]="selecting()">Añadir a playlist</button>
+      <button type="button" (click)="startSelectCollection()" [disabled]="selecting()">Añadir a colección</button>
     </div>
-  } @else if (catalog.cards().length === 0 && catalog.hasQuery()) {
-    <app-empty-state
-      [icon]="library().icon"
-      heading="Ninguna ficha coincide"
-      text="Prueba con otras palabras."
-    />
-  } @else if (catalog.cards().length === 0 && catalog.hasFavorites()) {
-    <app-empty-state
-      [icon]="library().icon"
-      heading="Ningún favorito en esta biblioteca"
-      text="Las fichas que marques aparecerán aquí."
-    />
-  } @else if (catalog.cards().length === 0) {
-    <app-empty-state
-      [icon]="library().icon"
-      [heading]="library().emptyTitle"
-      [text]="library().emptyText"
-    />
-  } @else {
-    <div class="cards" [attr.data-view]="view()">
-      @for (card of catalog.cards(); track card.id) {
-        <article class="card" [class.selected]="selecting() && isSelected(card.id)" [attr.data-item-id]="card.id">
-          <button
-            type="button"
-            class="open-card"
-            [attr.data-item-id]="card.id"
-            [attr.aria-pressed]="selecting() ? isSelected(card.id) : null"
-            [attr.aria-label]="(selecting() ? 'Seleccionar ' : 'Ver ficha de ') + shownTitle(card)"
-            (click)="onCardActivate(card)"
-          ></button>
-          <div class="cover">
-            @if (imageOf(card); as url) {
-              <img [src]="url" alt="" (error)="coverFailed(card.id)" />
-            } @else {
-              <app-icon [name]="library().icon" />
+  </header>
+
+  @if (selecting()) {
+    <div class="playlist-select" [attr.aria-label]="selectKind() === 'collection' ? 'Añadir fichas a una colección' : 'Añadir fichas a una playlist'">
+      <p>{{ selectedIds().length }} fichas seleccionadas</p>
+      <label>
+        {{ selectKind() === 'collection' ? 'Colección' : 'Playlist' }}
+        <select [value]="destinationId() ?? ''" (change)="onDestination($event)">
+          @if (selectKind() === 'collection') {
+            @for (collection of libraryCollections(); track collection.id) {
+              <option [value]="collection.id" [selected]="collection.id === destinationId()">{{ collection.name }}</option>
             }
-          </div>
-          <div class="text">
-            <div class="title-row">
-              <span class="card-title">{{ shownTitle(card) }}</span>
-              <button
-                type="button"
-                class="favorite"
-                [attr.aria-pressed]="card.favorite"
-                [attr.aria-label]="card.favorite ? 'Quitar de favoritos' : 'Marcar como favorita'"
-                [disabled]="catalog.pendingFavorites().has(card.id)"
-                (click)="toggleFavorite(card)"
-              >
-                <app-icon name="favorite" [filled]="card.favorite" />
-              </button>
-            </div>
-            @if (card.artist.trim()) {
-              <p class="artist">{{ card.artist }}</p>
+          } @else {
+            @for (playlist of libraryPlaylists(); track playlist.id) {
+              <option [value]="playlist.id" [selected]="playlist.id === destinationId()">{{ playlist.name }}</option>
             }
-            @if (card.album.trim()) {
-              <p class="album">{{ card.album }}</p>
-            }
-          </div>
-          @if (shownDuration(card); as duration) {
-            <p class="duration" [attr.aria-label]="'Duración ' + duration">{{ duration }}</p>
           }
-        </article>
+        </select>
+      </label>
+      <button
+        type="button"
+        (click)="confirmAdd()"
+        [disabled]="selectedIds().length === 0 || destinationId() === null || adding() || addingToCollection()"
+      >
+        Añadir
+      </button>
+      <button type="button" (click)="cancelSelect()" [disabled]="adding() || addingToCollection()">Cancelar</button>
+      @if (selectKind() === 'collection' && libraryCollections().length === 0) {
+        <p>No hay colecciones de esta biblioteca.</p>
+      }
+      @if (selectKind() === 'playlist' && libraryPlaylists().length === 0) {
+        <p>No hay playlists de esta biblioteca.</p>
+      }
+      @if (addError(); as message) {
+        <p role="alert">{{ message }}</p>
       }
     </div>
-    <div #sentinel class="sentinel" aria-hidden="true"></div>
-    @if (catalog.error(); as message) {
+  }
+
+  <app-import-panel />
+
+  @if (catalog.favoriteError(); as message) {
+    <p class="status" role="alert">{{ message }}</p>
+  }
+
+  <div class="library-content" [class.is-placeholder]="!detailOpen() && catalog.cards().length === 0">
+    <div class="library-results" [hidden]="detailOpen() && pane() === 'library'">
+    @if (catalog.loading() && catalog.cards().length === 0 && catalog.updating()) {
+      <p class="status is-quiet" role="status">Actualizando los resultados…</p>
+    } @else if (catalog.loading() && catalog.cards().length === 0) {
+      <p class="status" role="status">Cargando la biblioteca…</p>
+    } @else if (catalog.error() && catalog.cards().length === 0) {
       <div class="status">
-        <p role="alert">{{ message }}</p>
+        <p role="alert">{{ catalog.error() }}</p>
         <button type="button" (click)="retry()">Reintentar</button>
       </div>
+    } @else if (catalog.cards().length === 0 && catalog.hasQuery()) {
+      <app-empty-state
+        [icon]="library().icon"
+        heading="Ninguna ficha coincide"
+        text="Prueba con otras palabras."
+      />
+    } @else if (catalog.cards().length === 0 && catalog.hasFavorites()) {
+      <app-empty-state
+        [icon]="library().icon"
+        heading="Ningún favorito en esta biblioteca"
+        text="Las fichas que marques aparecerán aquí."
+      />
+    } @else if (catalog.cards().length === 0) {
+      <app-empty-state
+        [icon]="library().icon"
+        [heading]="library().emptyTitle"
+        [text]="library().emptyText"
+      />
+    } @else {
+      <div class="cards" [attr.data-view]="view()">
+        @for (card of catalog.cards(); track card.id) {
+          <article class="card" [class.selected]="selecting() && isSelected(card.id)" [attr.data-item-id]="card.id">
+            <button
+              type="button"
+              class="open-card"
+              [attr.data-item-id]="card.id"
+              [attr.aria-pressed]="selecting() ? isSelected(card.id) : null"
+              [attr.aria-label]="(selecting() ? 'Seleccionar ' : 'Ver ficha de ') + shownTitle(card)"
+              (click)="onCardActivate(card)"
+            ></button>
+            <div class="cover">
+              @if (imageOf(card); as url) {
+                <img [src]="url" alt="" (error)="coverFailed(card.id)" />
+              } @else {
+                <app-icon [name]="library().icon" />
+              }
+            </div>
+            <div class="text">
+              <div class="title-row">
+                <span class="card-title">{{ shownTitle(card) }}</span>
+                <button
+                  type="button"
+                  class="favorite"
+                  [attr.aria-pressed]="card.favorite"
+                  [attr.aria-label]="card.favorite ? 'Quitar de favoritos' : 'Marcar como favorita'"
+                  [disabled]="catalog.pendingFavorites().has(card.id)"
+                  (click)="toggleFavorite(card)"
+                >
+                  <app-icon name="favorite" [filled]="card.favorite" />
+                </button>
+              </div>
+              @if (card.artist.trim()) {
+                <p class="artist">{{ card.artist }}</p>
+              }
+              @if (card.album.trim()) {
+                <p class="album">{{ card.album }}</p>
+              }
+            </div>
+            @if (shownDuration(card); as duration) {
+              <p class="duration" [attr.aria-label]="'Duración ' + duration">{{ duration }}</p>
+            }
+          </article>
+        }
+      </div>
+      <div #sentinel class="sentinel" aria-hidden="true"></div>
+      @if (catalog.error(); as message) {
+        <div class="status">
+          <p role="alert">{{ message }}</p>
+          <button type="button" (click)="retry()">Reintentar</button>
+        </div>
+      }
+      @if (catalog.loading()) {
+        <p class="status" role="status">Cargando la biblioteca…</p>
+      }
     }
-    @if (catalog.loading()) {
-      <p class="status" role="status">Cargando la biblioteca…</p>
-    }
-  }
+    </div>
   </div>
-  @if (detailOpen()) {
-    <app-item-detail
-      [phase]="detailPhase()"
-      [item]="detailItem()"
-      [error]="detailError()"
-      [library]="library()"
-      [favoritePending]="catalog.pendingFavorites().has(detailItem()?.id ?? -1)"
-      (closed)="closeDetail()"
-      (retry)="retryDetail()"
-      (favoriteToggle)="toggleDetailFavorite()"
-      (saved)="onDetailSaved($event)"
-      (reconciled)="onDetailReconciled($event)"
-      (coverChanged)="onCoverChanged($event)"
-    />
-  }
 </div>
+
+@if (pane() === 'collections' && openCollectionId() === null && !detailOpen()) {
+  <app-library-collections [library]="library()" (opened)="openCollection($event)" />
+}
+
+@if (openCollectionId(); as collectionId) {
+  <div [hidden]="detailOpen()">
+    <app-collection-view
+      [collectionId]="collectionId"
+      [library]="library()"
+      (closed)="closeCollection()"
+      (openedCard)="openCollectionCard($event)"
+    />
+  </div>
+}
+
+@if (detailOpen()) {
+  <app-item-detail
+    [phase]="detailPhase()"
+    [item]="detailItem()"
+    [error]="detailError()"
+    [library]="library()"
+    [favoritePending]="catalog.pendingFavorites().has(detailItem()?.id ?? -1)"
+    (closed)="closeDetail()"
+    (paneContinued)="continuePendingPane()"
+    (retry)="retryDetail()"
+    (saved)="onDetailSaved($event)"
+    (reconciled)="onDetailReconciled($event)"
+    (coverChanged)="onCoverChanged($event)"
+    (favoriteToggle)="toggleDetailFavorite()"
+  />
+}

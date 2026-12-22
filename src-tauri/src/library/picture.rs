@@ -142,7 +142,9 @@ fn check_png(bytes: &[u8]) -> Result<(), String> {
         let length = u32::from_be_bytes(bytes[index..index + 4].try_into().unwrap()) as usize;
         let kind = &bytes[index + 4..index + 8];
         let data_end = index + 8 + length;
-        let chunk_end = data_end.checked_add(4).ok_or_else(|| INCOMPLETE.to_string())?;
+        let chunk_end = data_end
+            .checked_add(4)
+            .ok_or_else(|| INCOMPLETE.to_string())?;
         if chunk_end > bytes.len() {
             return Err(INCOMPLETE.into());
         }
@@ -328,7 +330,10 @@ mod tests {
     fn signatures_decide_the_format_and_truncated_headers_fail() {
         assert_eq!(check_user_image(&jpeg(1, 1)).unwrap(), "jpg");
         assert_eq!(check_user_image(&png(2, 2)).unwrap(), "png");
-        assert_eq!(check_user_image(b"GIF89a\x01\x00\x01\x00\x00\x00\x00;").unwrap(), "gif");
+        assert_eq!(
+            check_user_image(b"GIF89a\x01\x00\x01\x00\x00\x00\x00;").unwrap(),
+            "gif"
+        );
         assert_eq!(check_user_image(&bmp(1, 1, 58)).unwrap(), "bmp");
         assert!(check_user_image(b"not-an-image").is_err());
         assert!(check_user_image(b"RIFF\x00\x00\x00\x00WEBP").is_err());

@@ -3,7 +3,7 @@
 Estado del documento: esquema inicial aprobado el 2026-11-09 (DC-18).  
 Última actualización: 2026-12-22.
 
-Este documento es el esquema de la primera migración. Las rutas están decididas en DC-22. La migración 1 está en `src-tauri/migrations/0001_initial.sql` y crea estas tablas al arrancar. No se modifica una migración ya aplicada. Categorías y colecciones llegan después, en tablas nuevas (DC-16).
+Este documento es el esquema de la primera migración y de las tablas añadidas después. Las rutas están decididas en DC-22. La migración 1 está en `src-tauri/migrations/0001_initial.sql` y crea el esquema inicial al arrancar. No se modifica una migración ya aplicada. La migración 2, en `src-tauri/migrations/0002_collections.sql`, añade las colecciones (DC-23). Las categorías siguen pendientes (DP-02) y llegarían después, en tablas nuevas (DC-16).
 
 Los requisitos están en [REQUIREMENTS.md](REQUIREMENTS.md). Las decisiones cerradas y las que siguen abiertas están en [DECISIONS.md](DECISIONS.md). El procedimiento que el diario tiene que poder recuperar está en [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -31,16 +31,16 @@ Los requisitos están en [REQUIREMENTS.md](REQUIREMENTS.md). Las decisiones cerr
 
 ## Qué deja fuera la primera migración
 
-No entran en la primera migración, y siguen pendientes de sus propias decisiones:
+No entran en la primera migración:
 
-- Categorías personalizadas (DP-02).
-- Colecciones (DP-03).
+- Categorías personalizadas (DP-02). Siguen pendientes.
+- Colecciones. Quedaron fuera de la migración 1 y se añadieron en la migración 2 (DC-23).
 - Letras, estadísticas, identificadores de MusicBrainz o TMDB.
 - Cola de reproducción persistida y búsqueda FTS5 (DP-12). F4.2 no añade FTS5: filtra con `LIKE` sobre título, artista y álbum. Una búsqueda posterior que ignore tildes y mayúsculas Unicode se estudiará con las alternativas disponibles; esta nota no elige una migración.
 - La organización interna de la carpeta administrada, salvo el directorio reservado `.media-center\incoming` para los temporales recuperables (DC-22).
 - Una columna de número de pista. Cabrá después con `ADD COLUMN`.
 
-La sección «Migraciones posteriores» muestra cómo podrían añadirse categorías y colecciones. Ese boceto no está aprobado y no forma parte de la primera migración.
+La sección «Migraciones posteriores» describe la migración 2 de colecciones y el boceto de categorías, que sigue sin aprobar.
 
 ## Enfoque general
 
@@ -57,6 +57,8 @@ media_items
     item_files
     media_images         imágenes propias de la ficha
     playlist_items       apariciones en playlists
+    collection_items     fichas de una colección
+collections              grupos de fichas de una biblioteca
 
 download_batches
     download_jobs        un elemento por posición de origen
@@ -228,6 +230,32 @@ No hay unicidad de (`playlist_id`, `media_item_id`). Quitar una aparición borra
 
 Desde F6.2, `playlist_items_list` devuelve las apariciones ordenadas por `position` y, a igual posición, por `id`. `playlist_items_remove` borra una aparición de esa playlist y compacta las posiciones. `playlist_items_reorder` recibe la secuencia anterior de identificadores y la nueva. Si el orden actual ya no coincide, no escribe. Reordenar y compactar ocurren en una transacción `IMMEDIATE`. SQLite comprueba `UNIQUE (playlist_id, position)` fila a fila, así que cada aparición pasa primero por una posición temporal libre, sin `INSERT OR REPLACE`, y después recibe posiciones consecutivas desde 0. Una playlist con biblioteca nula no se modifica. La migración 1 no cambia.
 
+### collections
+
+Grupos de fichas de una sola biblioteca. La migración 2 las crea. No hay imagen propia ni anidación.
+
+| Columna | Restricción |
+| --- | --- |
+| id | Clave primaria |
+| name | Nombre visible |
+| description | Texto opcional, anulable |
+| library | `music`, `video` o `movie`. No admite nulo |
+| created_at | Alta |
+| updated_at | Último cambio |
+
+`collection_list` devuelve solo las de la biblioteca pedida, ordenadas por `name COLLATE NOCASE` y después por `id`. El nombre se recorta en los extremos, no puede quedar vacío, es una sola línea y admite hasta 1024 caracteres Unicode. Los nombres repetidos se permiten. La descripción vacía queda nula, conserva los saltos interiores y admite hasta 4096 caracteres Unicode. Renombrar y borrar usan el identificador. Borrar la colección borra sus vínculos por `ON DELETE CASCADE`. Las fichas, las imágenes y los archivos siguen. La imagen visible es la portada seleccionada de la primera ficha, por título `NOCASE` e `id`, que tenga portada. Si ninguna tiene, la interfaz usa el icono de la biblioteca.
+
+### collection_items
+
+Vínculo entre una colección y una ficha. La misma ficha puede estar en varias colecciones y solo una vez en cada una.
+
+| Columna | Restricción |
+| --- | --- |
+| collection_id | Clave foránea a `collections`, `ON DELETE CASCADE` |
+| media_item_id | Clave foránea a `media_items`, `ON DELETE CASCADE` |
+
+La clave primaria es (`collection_id`, `media_item_id`). No hay posición. `collection_items_add` inserta solo fichas de la biblioteca de esa colección, dentro de una transacción `IMMEDIATE`. Una ficha de otra biblioteca rechaza el lote entero y no inserta. Una ficha ya presente se omite. Si todas ya estaban, no se escribe y se avisa. `collection_items_list` ordena por título `NOCASE` e `id`, o por año de menor a mayor, dejando al final las fichas sin año y desempatando por título e `id`. El criterio no se guarda. Quitar una ficha borra solo ese vínculo. Borrar la ficha borra sus vínculos de colección y no afecta a las demás fichas.
+
 ### download_batches
 
 Una petición de descarga: un vídeo suelto o una playlist completa.
@@ -342,18 +370,16 @@ Cuando F9.2 fije la regla, las señales disponibles serán, en este orden de uso
 
 ## Migraciones posteriores
 
-La primera migración crea las tablas de este documento y no crea las siguientes. Si se confirman sus reglas, una migración nueva solo añadirá tablas. No añadirá columnas de categoría o de colección a `media_items`, `stored_files`, `item_files`, `playlists` ni `playlist_items`.
+La migración 1 crea el esquema inicial y no crea las tablas siguientes. Cada cambio posterior es una migración nueva, con su número en `schema_migrations`. No se añaden columnas de categoría o de colección a `media_items`, `stored_files`, `item_files`, `playlists` ni `playlist_items`.
 
-Boceto excluido de la primera migración y no aprobado:
+La migración 2 crea `collections` y `collection_items`. Una base que ya tiene la versión 1 aplica solo la 2. Una base nueva aplica 1 y después 2. Si la migración falla, la transacción se revierte y los datos anteriores se conservan.
+
+Si se confirman las reglas de categorías, una migración nueva solo añadirá tablas. Ese boceto sigue sin aprobar:
 
 | Tabla futura | Papel |
 | --- | --- |
 | `categories` | Nombre y reglas que se aprueben |
 | `item_categories` | Vínculo entre ficha y categoría |
-| `collections` | Agrupación distinta de la playlist, cuando se defina |
-| `collection_items` | Fichas de una colección |
-
-Cada cambio posterior es una migración nueva, con su número en `schema_migrations`.
 
 ## Ejemplo de lectura
 

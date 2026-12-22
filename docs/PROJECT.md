@@ -5,7 +5,7 @@ Estado del documento: planificación inicial, con el esquema de datos aprobado.
 
 Este documento describe qué es Media Center, a quién se dirige la primera versión y qué queda fuera de ella. Los requisitos detallados están en [REQUIREMENTS.md](REQUIREMENTS.md). Las decisiones cerradas y las que siguen abiertas están en [DECISIONS.md](DECISIONS.md).
 
-El esquema de SQLite descrito en [DATABASE.md](DATABASE.md) está aprobado (DC-18). La migración 1 crea la base al arrancar. El volumen se guarda en `app_settings`. F3.1 elige archivos o una carpeta y la biblioteca de destino. F3.2 copia o mueve esa selección a la carpeta administrada y crea la ficha principal. F3.3 rellena título, artista, álbum, género, año, descripción y duración cuando el archivo los trae en un formato que lofty 0.25.5 puede leer, y guarda la portada incrustada en la carpeta de imágenes. F3.4 comprueba que un MP4 entra en la biblioteca elegida, sea música, vídeos o películas. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada, sin copiarlo. F4.1 muestra esas fichas en lista y en cuadrícula, cada biblioteca con las suyas. F4.2 filtra la biblioteca activa por título, artista o álbum. F4.3 marca cada ficha como favorita y filtra esa biblioteca por sus favoritos. F4.4 abre una ficha y muestra sus datos, su imagen y el estado ya registrado del archivo, sin comprobar el disco. F5.1 edita título, artista, álbum, género y año de esa ficha, sin reescribir el archivo ni la instantánea importada. F5.2 elige y restaura la portada o el póster de esa ficha, sin modificar el archivo multimedia. F5.3 guarda la descripción de un vídeo o una película. F6.1 crea, renombra y elimina playlists de una biblioteca. El menú las agrupa por biblioteca. F6.2 añade, quita y reordena apariciones. La reproducción no ha empezado.
+El esquema de SQLite descrito en [DATABASE.md](DATABASE.md) está aprobado (DC-18). La migración 1 crea la base al arrancar. El volumen se guarda en `app_settings`. F3.1 elige archivos o una carpeta y la biblioteca de destino. F3.2 copia o mueve esa selección a la carpeta administrada y crea la ficha principal. F3.3 rellena título, artista, álbum, género, año, descripción y duración cuando el archivo los trae en un formato que lofty 0.25.5 puede leer, y guarda la portada incrustada en la carpeta de imágenes. F3.4 comprueba que un MP4 entra en la biblioteca elegida, sea música, vídeos o películas. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada, sin copiarlo. F4.1 muestra esas fichas en lista y en cuadrícula, cada biblioteca con las suyas. F4.2 filtra la biblioteca activa por título, artista o álbum. F4.3 marca cada ficha como favorita y filtra esa biblioteca por sus favoritos. F4.4 abre una ficha y muestra sus datos, su imagen y el estado ya registrado del archivo, sin comprobar el disco. F5.1 edita título, artista, álbum, género y año de esa ficha, sin reescribir el archivo ni la instantánea importada. F5.2 elige y restaura la portada o el póster de esa ficha, sin modificar el archivo multimedia. F5.3 guarda la descripción de un vídeo o una película. F6.1 crea, renombra y elimina playlists de una biblioteca. El menú las agrupa por biblioteca. F6.2 añade, quita y reordena apariciones. F6.3 crea colecciones de una biblioteca, distintas de las playlists. La reproducción no ha empezado.
 
 ## Qué es
 
@@ -31,10 +31,10 @@ La primera versión es la aplicación de escritorio descrita en los requisitos. 
 
 La entrega también prepara el instalador de Windows, la comprobación del paquete, las licencias de los componentes externos y la documentación de instalación. Ese trabajo está en la fase 12 de [ROADMAP.md](ROADMAP.md). El formato del instalador y el empaquetado de las herramientas externas siguen pendientes.
 
-Forman parte de la dirección del producto, con el detalle todavía abierto:
+Forman parte de la dirección del producto:
 
-- Categorías personalizadas.
-- Colecciones, como concepto distinto de las playlists.
+- Colecciones, distintas de las playlists. Hechas en F6.3: cada una pertenece a una biblioteca y agrupa fichas relacionadas.
+- Categorías personalizadas, con las reglas todavía abiertas en DP-02.
 - Escritura opcional de etiquetas dentro de archivos compatibles.
 
 El diseño visual concreto se definirá por etapas. La estructura general de la ventana sí está descrita en los requisitos: menú lateral, zona central, panel derecho de reproducción musical y controles globales.

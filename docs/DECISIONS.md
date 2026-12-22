@@ -1,7 +1,7 @@
 # Media Center — Decisiones
 
 Estado del documento: registro vivo. El esquema inicial quedó aprobado el 2026-11-09.  
-Última actualización: 2026-11-30.
+Última actualización: 2026-12-22.
 
 Una decisión confirmada se respeta al implementar. Una decisión pendiente no se da por cerrada dentro del código ni de otros documentos. Si dos documentos discrepan, se anota aquí antes de implementar.
 
@@ -123,9 +123,9 @@ Estados: confirmada, pendiente, prevista, descartada.
 ### DC-16 Categorías y colecciones se añaden sin reescribir tablas
 
 - **Fecha:** 2026-11-04
-- **Estado:** confirmada como forma de evolución; las funciones siguen previstas
+- **Estado:** confirmada como forma de evolución. Las colecciones están hechas en F6.3. Las categorías siguen previstas
 - **Decisión:** Cuando se confirmen las reglas, la migración correspondiente solo creará tablas nuevas y sus vínculos con las fichas. No añadirá columnas de categoría o de colección a las tablas iniciales.
-- **Consecuencias:** DP-02 y DP-03 siguen pendientes. El boceto de tablas futuras de [DATABASE.md](DATABASE.md) no forma parte del esquema inicial aprobado ni está aprobado.
+- **Consecuencias:** DP-02 sigue pendiente. DP-03 se cerró el 2026-12-22 en DC-23. La migración 2 crea `collections` y `collection_items` sin reescribir las tablas iniciales. El boceto de categorías de [DATABASE.md](DATABASE.md) no forma parte del esquema inicial aprobado.
 
 ### DC-17 libmpv se integra dentro del proceso de Media Center
 
@@ -185,6 +185,18 @@ Estados: confirmada, pendiente, prevista, descartada.
   - Una copia del catálogo necesita una instantánea consistente de la base, con el WAL incorporado, más `images` y `storage.json`. Restaurar el catálogo devuelve esos tres elementos juntos. Los archivos multimedia se respaldan aparte, copiando la carpeta administrada. F2.1 no implementa la copia ni la restauración.
   - F2.2 crea `library.db` en ese directorio local, con la migración 1. El identificador de desarrollo y el de producción no comparten el archivo. `.gitignore` mantiene `library/`, `downloads/` y `data/` como red de seguridad. La aplicación no las usa.
 
+### DC-23 Significado de una colección
+
+- **Fecha:** 2026-12-22
+- **Estado:** confirmada. Cierra DP-03 en la tarea F6.3
+- **Decisión:** Una colección agrupa fichas relacionadas de una sola biblioteca. Es distinta de una playlist y de una categoría. Cada colección pertenece a Música, Vídeos o Películas. Una ficha puede estar en varias colecciones y solo una vez en cada una. Las colecciones de la primera versión no se anidan. Tienen nombre y descripción opcional, sin imagen propia. Se crean, renombran, eliminan y abren. Se añaden fichas desde la colección abierta y desde la biblioteca de esa colección. Las fichas se ordenan por título o por año. No hay orden manual. Eliminar una colección o quitar una ficha no borra fichas, imágenes ni archivos. Las colecciones viven dentro de cada biblioteca, en las vistas Biblioteca y Colecciones. El menú lateral no gana una sección permanente. La imagen visible sale de las fichas o del icono de la biblioteca.
+- **Consecuencias:**
+  - La migración 2 crea `collections` y `collection_items`. No modifica la migración 1 ni añade columnas a las tablas iniciales.
+  - Rust comprueba, dentro de una transacción `IMMEDIATE`, que la ficha pertenece a la biblioteca de la colección. Las operaciones usan el identificador de la colección.
+  - Borrar la colección o la ficha borra solo los vínculos. Las playlists y las categorías de F6.4 no cambian.
+  - Quedan para más adelante las colecciones mixtas, el orden manual, la imagen propia, la anidación, el listado en el menú lateral y la reproducción de una colección.
+  - DP-02 sigue abierta.
+
 ## Decisiones pendientes
 
 ### DP-01 Integración concreta de libmpv
@@ -240,10 +252,11 @@ Estados: confirmada, pendiente, prevista, descartada.
 ### DP-03 Significado de una colección
 
 - **Fecha:** 2026-11-04
-- **Estado:** pendiente
-- **Bloquea:** F6.3
+- **Estado:** cerrada el 2026-12-22 en F6.3. Las reglas elegidas quedan recogidas en DC-23. La entrada se conserva aquí con su historial
+- **Bloqueaba:** F6.3. Ya no la bloquea por la decisión; la tarea queda hecha con esas reglas
 - **Qué hay que elegir:** En qué se diferencia una colección de una playlist y de una categoría. Por ejemplo, si es un grupo sin orden de reproducción, una saga de películas u otra agrupación.
 - **Consecuencias de dejarla abierta:** El esquema inicial no incluye tablas de colecciones. DC-16 reserva una migración posterior de tablas nuevas.
+- **Resolución:** una colección es un grupo de fichas relacionadas de una biblioteca, distinto de la playlist ordenada y de la categoría. Las reglas concretas están en DC-23.
 
 ### DP-04 Archivos fuera de la carpeta administrada
 

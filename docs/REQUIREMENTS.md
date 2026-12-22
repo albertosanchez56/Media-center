@@ -26,7 +26,7 @@ El esquema de [DATABASE.md](DATABASE.md) que da forma a estos requisitos está a
 | B-06 | Se puede filtrar el contenido | Confirmado. Hecho en F4.3 el filtro de favoritos de la biblioteca activa. Los demás campos siguen pendientes |
 | B-07 | Cada ficha puede marcarse como favorita | Confirmado. Hecho en F4.3. El favorito es de la ficha y se conserva al reiniciar |
 | B-08 | Se pueden crear playlists | Confirmado. F6.1 crea, renombra y elimina playlists de una biblioteca. F6.2 añade, quita y reordena apariciones. La misma ficha puede aparecer varias veces |
-| B-09 | Se pueden crear colecciones | Previsto. Falta definir en qué se diferencian de una playlist |
+| B-09 | Se pueden crear colecciones | Confirmado. Hecho en F6.3: grupo de fichas de una biblioteca, distinto de una playlist. Una ficha puede estar en varias colecciones y solo una vez en cada una |
 | B-10 | Habrá categorías personalizadas | Previsto. Las reglas exactas están pendientes |
 | B-11 | Un mismo archivo físico puede tener fichas distintas, cada una con sus metadatos y sus imágenes | Confirmado (DC-21). La importación crea una sola ficha. La segunda está hecha en F3.5 |
 
@@ -34,10 +34,11 @@ El esquema de [DATABASE.md](DATABASE.md) que da forma a estos requisitos está a
 
 - F4.2 busca una subcadena del título, del artista o del álbum en la biblioteca activa. Género, descripción, año, ruta y nombre de archivo quedan fuera. Más adelante se quiere una búsqueda que ignore diferencias de tildes y de mayúsculas Unicode; las alternativas se estudiarán entonces.
 - Qué filtros existen además de la biblioteca y el favorito.
-- Si una colección es una saga, una agrupación sin orden de reproducción u otra cosa.
 - Si una ficha puede tener varias categorías, si las categorías son jerárquicas y si dependen de la biblioteca.
 
 En la primera versión cada playlist pertenece a una biblioteca. El campo admite nulo para listas mixtas futuras, que no se ofrecen todavía. La misma ficha puede aparecer varias veces en una playlist, cada vez con su posición.
+
+Cada colección pertenece a una biblioteca. Agrupa fichas relacionadas, sin orden de reproducción y sin repeticiones dentro de la misma colección. Se ordenan por título o por año. No hay colecciones mixtas, anidadas ni con imagen propia en la primera versión.
 
 Importar crea la ficha en la biblioteca elegida. Crear otra ficha para el mismo archivo es B-11 y no forma parte del alta de esa importación.
 
@@ -163,7 +164,7 @@ Queda pendiente de diseño cómo conviven la barra musical, el visionado de una 
 | C-04 | Sin Spring Boot | Confirmado |
 | C-05 | Los cambios de esquema de SQLite se hacen con migraciones versionadas | Confirmado como criterio de desarrollo |
 | C-06 | El material multimedia personal no se versiona en Git | Confirmado |
-| C-07 | Categorías y colecciones, cuando se confirmen, se añaden con migraciones que crean tablas nuevas | Previsto como forma de evolución. Sus reglas siguen pendientes |
+| C-07 | Categorías y colecciones, cuando se confirmen, se añaden con migraciones que crean tablas nuevas | Confirmado como forma de evolución. Las colecciones están hechas en F6.3 con la migración 2. Las categorías siguen en DP-02 |
 
 ## 9. Entrega
 

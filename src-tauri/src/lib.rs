@@ -1,4 +1,5 @@
 mod cards;
+mod collections;
 mod commands;
 mod db;
 #[cfg(all(debug_assertions, windows))]
@@ -47,6 +48,14 @@ pub fn run() {
             playlists::commands::playlist_items_add,
             playlists::commands::playlist_items_remove,
             playlists::commands::playlist_items_reorder,
+            collections::commands::collection_list,
+            collections::commands::collection_create,
+            collections::commands::collection_get,
+            collections::commands::collection_update,
+            collections::commands::collection_delete,
+            collections::commands::collection_items_list,
+            collections::commands::collection_items_add,
+            collections::commands::collection_items_remove,
             engine::commands::engine_open,
             engine::commands::engine_stop,
             engine::commands::engine_set_pause,
@@ -85,6 +94,14 @@ pub fn run() {
         playlists::commands::playlist_items_add,
         playlists::commands::playlist_items_remove,
         playlists::commands::playlist_items_reorder,
+        collections::commands::collection_list,
+        collections::commands::collection_create,
+        collections::commands::collection_get,
+        collections::commands::collection_update,
+        collections::commands::collection_delete,
+        collections::commands::collection_items_list,
+        collections::commands::collection_items_add,
+        collections::commands::collection_items_remove,
     ]);
 
     let app = builder

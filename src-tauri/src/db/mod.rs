@@ -501,7 +501,7 @@ mod tests {
         assert_pragmas(&connection);
         assert_eq!(
             count(&connection, "SELECT COUNT(*) FROM schema_migrations"),
-            1
+            2
         );
         let name: String = connection
             .query_row(
@@ -511,6 +511,14 @@ mod tests {
             )
             .unwrap();
         assert_eq!(name, "initial");
+        let collections_name: String = connection
+            .query_row(
+                "SELECT name FROM schema_migrations WHERE version = 2",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(collections_name, "collections");
 
         let mut names = table_names(&path, &connection).unwrap();
         names.sort();
@@ -518,6 +526,8 @@ mod tests {
             names,
             vec![
                 "app_settings",
+                "collection_items",
+                "collections",
                 "download_batches",
                 "download_jobs",
                 "file_operations",
@@ -634,6 +644,75 @@ mod tests {
                 )
                 .unwrap();
         }
+        assert_integrity(&connection);
+    }
+
+    #[test]
+    fn collection_tables_reject_duplicates_and_keep_cards_when_links_go() {
+        let scratch = Scratch::new();
+        let (connection, outcome) = open_and_migrate(&scratch.database(), product()).unwrap();
+        assert_eq!(outcome, MigrationOutcome::Created);
+        let item = insert_item(&connection, "Tema");
+        let invalid_library = connection.execute(
+            "INSERT INTO collections (name, description, library, created_at, updated_at)
+             VALUES ('Mixta', NULL, 'podcast', ?1, ?1)",
+            [WHEN],
+        );
+        assert!(invalid_library.is_err_and(|error| is_constraint(error)));
+        connection
+            .execute(
+                "INSERT INTO collections (name, description, library, created_at, updated_at)
+                 VALUES ('Saga', NULL, 'music', ?1, ?1)",
+                [WHEN],
+            )
+            .unwrap();
+        let collection = connection.last_insert_rowid();
+        connection
+            .execute(
+                "INSERT INTO collection_items (collection_id, media_item_id) VALUES (?1, ?2)",
+                rusqlite::params![collection, item],
+            )
+            .unwrap();
+        let duplicate = connection.execute(
+            "INSERT INTO collection_items (collection_id, media_item_id) VALUES (?1, ?2)",
+            rusqlite::params![collection, item],
+        );
+        assert!(duplicate.is_err_and(|error| is_constraint(error)));
+        let missing_card = connection.execute(
+            "INSERT INTO collection_items (collection_id, media_item_id) VALUES (?1, 999)",
+            [collection],
+        );
+        assert!(missing_card.is_err_and(|error| is_constraint(error)));
+        connection
+            .execute("DELETE FROM collections WHERE id = ?1", [collection])
+            .unwrap();
+        assert_eq!(
+            count(&connection, "SELECT COUNT(*) FROM collection_items"),
+            0
+        );
+        assert_eq!(count(&connection, "SELECT COUNT(*) FROM media_items"), 1);
+        connection
+            .execute(
+                "INSERT INTO collections (name, description, library, created_at, updated_at)
+                 VALUES ('Otra', NULL, 'music', ?1, ?1)",
+                [WHEN],
+            )
+            .unwrap();
+        let other = connection.last_insert_rowid();
+        connection
+            .execute(
+                "INSERT INTO collection_items (collection_id, media_item_id) VALUES (?1, ?2)",
+                rusqlite::params![other, item],
+            )
+            .unwrap();
+        connection
+            .execute("DELETE FROM media_items WHERE id = ?1", [item])
+            .unwrap();
+        assert_eq!(
+            count(&connection, "SELECT COUNT(*) FROM collection_items"),
+            0
+        );
+        assert_eq!(count(&connection, "SELECT COUNT(*) FROM collections"), 1);
         assert_integrity(&connection);
     }
 
@@ -839,8 +918,9 @@ mod tests {
             )
             .unwrap();
         assert_eq!(volume, "40");
-        assert_eq!(product().len(), 1);
+        assert_eq!(product().len(), 2);
         assert!(!product()[0].sql.contains("migration_probe"));
+        assert!(!product()[1].sql.contains("migration_probe"));
         assert_integrity(&connection);
     }
 
@@ -848,7 +928,7 @@ mod tests {
     fn a_failed_migration_keeps_the_existing_database() {
         let scratch = Scratch::new();
         let path = scratch.database();
-        let (connection, _) = open_and_migrate(&path, product()).unwrap();
+        let (connection, _) = open_and_migrate(&path, &product()[..1]).unwrap();
         connection
             .execute(
                 "INSERT INTO app_settings (key, value) VALUES ('volume', '40')",
@@ -870,10 +950,10 @@ mod tests {
         assert!(path.is_file());
 
         let (connection, outcome) = open_and_migrate(&path, product()).unwrap();
-        assert_eq!(outcome, MigrationOutcome::AlreadyCurrent);
+        assert_eq!(outcome, MigrationOutcome::Updated);
         assert_eq!(
             count(&connection, "SELECT COUNT(*) FROM schema_migrations"),
-            1
+            2
         );
         let volume: String = connection
             .query_row(
@@ -913,7 +993,7 @@ mod tests {
             error,
             DatabaseError::NewerSchema {
                 found: 99,
-                known: 1,
+                known: 2,
                 ..
             }
         ));
@@ -936,7 +1016,7 @@ mod tests {
             .unwrap()
             .collect::<Result<Vec<_>, _>>()
             .unwrap();
-        assert_eq!(versions, vec![1, 99]);
+        assert_eq!(versions, vec![1, 2, 99]);
     }
 
     #[test]
@@ -959,7 +1039,7 @@ mod tests {
         assert_eq!(title, "Persiste");
         assert_eq!(
             count(&connection, "SELECT COUNT(*) FROM schema_migrations"),
-            1
+            2
         );
         assert_integrity(&connection);
     }
@@ -1060,5 +1140,130 @@ mod tests {
         ];
         assert!(open_and_migrate(&path, &skipped).is_err());
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn an_existing_version_one_database_keeps_its_rows_when_collections_are_added() {
+        let scratch = Scratch::new();
+        let path = scratch.database();
+        let (connection, outcome) = open_and_migrate(&path, &product()[..1]).unwrap();
+        assert_eq!(outcome, MigrationOutcome::Created);
+        let file = insert_file(&connection, "conservada", 8);
+        let item = insert_item(&connection, "Ficha previa");
+        insert_link(&connection, item, file, "primary");
+        connection
+            .execute(
+                "UPDATE media_items SET favorite = 1, year = 1999, artist = 'Artista' WHERE id = ?1",
+                [item],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO media_images (
+                    media_item_id, source, relative_path, selected, created_at, updated_at
+                 ) VALUES (?1, 'embedded', 'embedded/1.jpg', 1, ?2, ?2)",
+                rusqlite::params![item, WHEN],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO playlists (name, library, created_at, updated_at)
+                 VALUES ('Viaje', 'music', ?1, ?1)",
+                [WHEN],
+            )
+            .unwrap();
+        let playlist = connection.last_insert_rowid();
+        connection
+            .execute(
+                "INSERT INTO playlist_items (playlist_id, media_item_id, position)
+                 VALUES (?1, ?2, 0)",
+                rusqlite::params![playlist, item],
+            )
+            .unwrap();
+        drop(connection);
+
+        let (connection, outcome) = open_and_migrate(&path, product()).unwrap();
+        assert_eq!(outcome, MigrationOutcome::Updated);
+        assert_eq!(
+            count(&connection, "SELECT COUNT(*) FROM schema_migrations"),
+            2
+        );
+        let title: String = connection
+            .query_row(
+                "SELECT title FROM media_items WHERE id = ?1",
+                [item],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let favorite: i64 = connection
+            .query_row(
+                "SELECT favorite FROM media_items WHERE id = ?1",
+                [item],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let year: i64 = connection
+            .query_row(
+                "SELECT year FROM media_items WHERE id = ?1",
+                [item],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let cover: String = connection
+            .query_row(
+                "SELECT relative_path FROM media_images WHERE media_item_id = ?1",
+                [item],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(title, "Ficha previa");
+        assert_eq!(favorite, 1);
+        assert_eq!(year, 1999);
+        assert_eq!(cover, "embedded/1.jpg");
+        assert_eq!(count(&connection, "SELECT COUNT(*) FROM stored_files"), 1);
+        assert_eq!(count(&connection, "SELECT COUNT(*) FROM playlists"), 1);
+        assert_eq!(count(&connection, "SELECT COUNT(*) FROM playlist_items"), 1);
+        assert_eq!(count(&connection, "SELECT COUNT(*) FROM collections"), 0);
+        assert_integrity(&connection);
+    }
+
+    #[test]
+    fn a_failed_collections_migration_keeps_the_version_one_database() {
+        let scratch = Scratch::new();
+        let path = scratch.database();
+        let (connection, _) = open_and_migrate(&path, &product()[..1]).unwrap();
+        let item = insert_item(&connection, "Sigue");
+        drop(connection);
+
+        let broken = [
+            product()[0],
+            Migration {
+                version: 2,
+                name: "collections",
+                sql: "CREATE TABLE collections (id INTEGER PRIMARY KEY) STRICT;
+                      INSERT INTO collections (id) VALUES ('no-entero');",
+            },
+        ];
+        let error = open_and_migrate(&path, &broken).unwrap_err();
+        assert!(matches!(error, DatabaseError::Migration { version: 2, .. }));
+
+        let (connection, outcome) = open_and_migrate(&path, &product()[..1]).unwrap();
+        assert_eq!(outcome, MigrationOutcome::AlreadyCurrent);
+        assert_eq!(
+            count(&connection, "SELECT COUNT(*) FROM schema_migrations"),
+            1
+        );
+        let title: String = connection
+            .query_row(
+                "SELECT title FROM media_items WHERE id = ?1",
+                [item],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(title, "Sigue");
+        let names = table_names(&path, &connection).unwrap();
+        assert!(!names.iter().any(|name| name == "collections"));
+        assert!(!names.iter().any(|name| name == "collection_items"));
+        assert_integrity(&connection);
     }
 }

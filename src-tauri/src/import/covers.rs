@@ -185,7 +185,12 @@ fn resolve_image(images: &Path, relative: &str) -> Result<PathBuf, String> {
 
 /// Copia una portada elegida por la persona. El nombre es nuevo y `create_new`
 /// no sustituye un archivo que ya exista.
-pub fn store_user(images: &Path, stem: &str, bytes: &[u8], extension: &str) -> Result<String, String> {
+pub fn store_user(
+    images: &Path,
+    stem: &str,
+    bytes: &[u8],
+    extension: &str,
+) -> Result<String, String> {
     if is_reparse_point(images) {
         return Err("No se ha podido preparar la carpeta de imágenes.".into());
     }
@@ -196,7 +201,9 @@ pub fn store_user(images: &Path, stem: &str, bytes: &[u8], extension: &str) -> R
         return Err("No se ha podido preparar la carpeta de la portada.".into());
     }
     if extension.is_empty()
-        || !extension.chars().all(|character| character.is_ascii_alphanumeric())
+        || !extension
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric())
         || stem.is_empty()
         || !stem
             .chars()

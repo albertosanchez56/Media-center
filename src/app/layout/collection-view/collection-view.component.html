@@ -1,0 +1,82 @@
+<button type="button" (click)="closed.emit()">Volver a colecciones</button>
+
+@if (loadError(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+} @else if (collection(); as current) {
+  <header class="collection-header">
+    <div>
+      <p class="eyebrow">Colección · {{ library().name }}</p>
+      <h1 [title]="current.name">{{ current.name }}</h1>
+      @if (current.description) {
+        <p class="description">{{ current.description }}</p>
+      }
+    </div>
+    <div class="view-switch" role="group" aria-label="Orden">
+      <button type="button" [attr.aria-pressed]="sort() === 'title'" (click)="changeSort('title')">Título</button>
+      <button type="button" [attr.aria-pressed]="sort() === 'year'" (click)="changeSort('year')">Año</button>
+    </div>
+    <div class="view-switch" role="group" aria-label="Presentación">
+      <button type="button" [attr.aria-pressed]="view() === 'grid'" (click)="view.set('grid')">Cuadrícula</button>
+      <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">Lista</button>
+    </div>
+    <button type="button" (click)="picking.set(true)" [disabled]="busy()">Añadir fichas</button>
+  </header>
+
+  @if (picking()) {
+    <app-collection-picker
+      [library]="library()"
+      [collectionId]="current.id"
+      (closed)="picking.set(false)"
+      (added)="picking.set(false)"
+    />
+  }
+
+  @if (itemsError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  @if (loading() && items().length === 0) {
+    <p role="status">Cargando las fichas…</p>
+  } @else if (items().length === 0) {
+    <app-empty-state
+      [icon]="library().icon"
+      heading="Esta colección todavía no tiene fichas"
+      text="Añade fichas de su biblioteca. Cada ficha solo puede estar una vez."
+    />
+  } @else {
+    <div class="cards" [attr.data-view]="view()">
+      @for (card of items(); track card.id) {
+        <article class="card" [attr.data-item-id]="card.id">
+          <button
+            type="button"
+            class="open-card"
+            [attr.aria-label]="'Ver ficha de ' + shownTitle(card)"
+            (click)="openedCard.emit(card)"
+          >
+            <span class="cover">
+              @if (imageOf(card); as url) {
+                <img [src]="url" alt="" (error)="coverFailed(card.id)" />
+              } @else {
+                <app-icon [name]="library().icon" />
+              }
+            </span>
+            <span class="title">{{ shownTitle(card) }}</span>
+            @if (card.artist.trim()) {
+              <span class="artist">{{ card.artist }}</span>
+            }
+            @if (sort() === 'year') {
+              <span class="year">{{ card.year ?? 'Sin año' }}</span>
+            }
+            @if (shownDuration(card); as duration) {
+              <span class="duration">{{ duration }}</span>
+            }
+          </button>
+          <button type="button" [disabled]="busy()" [attr.aria-label]="'Quitar ' + shownTitle(card)" (click)="removeCard(card.id)">
+            Quitar
+          </button>
+        </article>
+      }
+    </div>
+    <button type="button" (click)="loadMore()" [disabled]="loading()">Cargar más</button>
+  }
+}

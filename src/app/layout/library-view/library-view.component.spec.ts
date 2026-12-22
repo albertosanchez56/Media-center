@@ -21,6 +21,12 @@ import { LIBRARIES } from '../../navigation/navigation';
 import { NavigationService } from '../../navigation/navigation.service';
 import { PlaylistCatalog } from '../../playlists/playlist-catalog';
 import { Playlist, PlaylistTransport } from '../../playlists/playlist-transport';
+import {
+  Collection,
+  CollectionCard,
+  CollectionItemsListRequest,
+  CollectionTransport,
+} from '../../collections/collection-transport';
 import { LibraryViewComponent } from './library-view.component';
 
 class FakeDialog extends FileDialog {
@@ -182,10 +188,37 @@ describe('LibraryViewComponent', () => {
   const dialog = new FakeDialog();
   let library: FakeLibrary;
   const added: { playlistId: number; mediaItemIds: number[] }[] = [];
+  const addedToCollection: { collectionId: number; mediaItemIds: number[] }[] = [];
+  const collections: Collection[] = [{ id: 4, name: 'Saga', description: null, library: 'music', cover: null }];
+  const collectionCards: CollectionCard[] = [
+    {
+      id: 1,
+      title: 'Canción A',
+      artist: 'Artista',
+      album: 'Disco',
+      year: 1999,
+      durationMs: 1000,
+      favorite: true,
+      cover: null,
+    },
+  ];
+  const collectionLists: CollectionItemsListRequest[] = [];
 
   beforeEach(async () => {
     library = new FakeLibrary();
     added.length = 0;
+    addedToCollection.length = 0;
+    collectionLists.length = 0;
+    collectionCards.splice(0, collectionCards.length, {
+      id: 1,
+      title: 'Canción A',
+      artist: 'Artista',
+      album: 'Disco',
+      year: 1999,
+      durationMs: 1000,
+      favorite: true,
+      cover: null,
+    });
     await TestBed.configureTestingModule({
       imports: [LibraryViewComponent],
       providers: [
@@ -205,6 +238,31 @@ describe('LibraryViewComponent', () => {
             },
             removeItem: () => Promise.resolve([]),
             reorderItems: () => Promise.resolve([]),
+          },
+        },
+        {
+          provide: CollectionTransport,
+          useValue: {
+            list: (libraryId: string) => Promise.resolve(collections.filter((entry) => entry.library === libraryId)),
+            create: () => Promise.reject('no'),
+            get: (id: number) => Promise.resolve(collections.find((entry) => entry.id === id)!),
+            update: () => Promise.reject('no'),
+            remove: () => Promise.resolve(),
+            listItems: (request: CollectionItemsListRequest) => {
+              collectionLists.push(request);
+              return Promise.resolve({ items: [...collectionCards], hasMore: false });
+            },
+            addItems: (request: { collectionId: number; mediaItemIds: number[] }) => {
+              addedToCollection.push(request);
+              return Promise.resolve(collections[0]);
+            },
+            removeItem: (request: { collectionId: number; mediaItemId: number }) => {
+              const index = collectionCards.findIndex((card) => card.id === request.mediaItemId);
+              if (index >= 0) {
+                collectionCards.splice(index, 1);
+              }
+              return Promise.resolve(collections[0]);
+            },
           },
         },
         {
@@ -841,5 +899,165 @@ describe('LibraryViewComponent', () => {
     expect(search.value).toBe('Canción');
     expect(favorites.getAttribute('aria-pressed')).toBe('true');
     expect(library.calls.length).toBe(before);
+  });
+
+  it('asks before discarding edits when switching to collections and then continues', async () => {
+    library.page = { hasMore: false, items: [card(2, 'Cancion', null)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('button.open-card')!.click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('.edit-card')!.click();
+    fixture.detectChanges();
+    const artist = [...element.querySelectorAll('label')].find((label) => label.textContent?.includes('Artista'))!
+      .querySelector('input') as HTMLInputElement;
+    artist.value = 'Nadie';
+    artist.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Colecciones')!.click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Hay cambios sin guardar.');
+    expect(element.querySelector('.library-pane')?.hasAttribute('hidden')).toBe(false);
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.replace(/\s+/g, ' ').trim() === 'Seguir editando')!
+      .click();
+    fixture.detectChanges();
+    expect(artist.value).toBe('Nadie');
+
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Colecciones')!.click();
+    fixture.detectChanges();
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.replace(/\s+/g, ' ').trim() === 'Descartar cambios y continuar')!
+      .click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    expect(element.querySelector('.library-pane')?.hasAttribute('hidden')).toBe(true);
+    expect(element.textContent).toContain('Saga');
+    expect(library.updateCalls).toEqual([]);
+  });
+
+  it('keeps search, favorites and loaded cards when switching to collections', async () => {
+    library.page = { hasMore: false, items: [card(1, 'Canción A', null, true)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const search = element.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'Canción';
+    search.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await fixture.whenStable();
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Favoritos')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const before = library.calls.length;
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Colecciones')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    expect(element.querySelector('.library-pane')?.hasAttribute('hidden')).toBe(true);
+    expect(element.textContent).toContain('Saga');
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Biblioteca')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(search.value).toBe('Canción');
+    expect([...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Favoritos')?.getAttribute('aria-pressed')).toBe('true');
+    expect(element.textContent).toContain('Canción A');
+    expect(library.calls.length).toBe(before);
+  });
+
+  it('adds selected cards to a collection of this library without changing search or favorites', async () => {
+    library.page = { hasMore: false, items: [card(1, 'Canción A', null, true)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const search = element.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'Canción';
+    search.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await fixture.whenStable();
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Favoritos')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const before = library.calls.length;
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Añadir a colección')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('[aria-label="Seleccionar Canción A"]')!.click();
+    fixture.detectChanges();
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Añadir')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(addedToCollection).toEqual([{ collectionId: 4, mediaItemIds: [1] }]);
+    expect(search.value).toBe('Canción');
+    expect(library.calls.length).toBe(before);
+  });
+
+  it('shows collections in list or grid and asks for the year order', async () => {
+    library.page = { hasMore: false, items: [card(1, 'Canción A', null, true)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Colecciones')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    const collectionsPane = element.querySelector('app-library-collections')!;
+    expect(collectionsPane.querySelector('.cards')?.getAttribute('data-view')).toBe('grid');
+    [...collectionsPane.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Lista')!.click();
+    fixture.detectChanges();
+    expect(collectionsPane.querySelector('.cards')?.getAttribute('data-view')).toBe('list');
+    collectionsPane.querySelector<HTMLButtonElement>('[aria-label="Abrir Saga"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    const collectionView = element.querySelector('app-collection-view')!;
+    expect(collectionView.textContent).toContain('Canción A');
+    expect(collectionView.querySelector('.cards')?.getAttribute('data-view')).toBe('grid');
+    [...collectionView.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Año')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    expect(collectionLists.at(-1)).toEqual({ collectionId: 4, sort: 'year', cursor: null });
+    [...collectionView.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Lista')!.click();
+    fixture.detectChanges();
+    expect(collectionView.querySelector('.cards')?.getAttribute('data-view')).toBe('list');
+  });
+
+  it('removing a card from a collection leaves it in the library', async () => {
+    library.page = { hasMore: false, items: [card(1, 'Canción A', null, true)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Colecciones')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('[aria-label="Abrir Saga"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('[aria-label="Quitar Canción A"]')!.click();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    expect(element.querySelector('app-collection-view')?.textContent).not.toContain('Canción A');
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Biblioteca')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.querySelector('.library-pane')?.textContent).toContain('Canción A');
   });
 });

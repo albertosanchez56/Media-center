@@ -5,6 +5,7 @@ import { FileDialog } from './import/file-dialog';
 import { ImportTransport } from './import/import-transport';
 import { LibraryTransport } from './library/library-transport';
 import { PlaylistTransport } from './playlists/playlist-transport';
+import { CollectionTransport } from './collections/collection-transport';
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
@@ -68,6 +69,19 @@ describe('App', () => {
             addItems: () => Promise.resolve([]),
             removeItem: () => Promise.resolve([]),
             reorderItems: () => Promise.resolve([]),
+          },
+        },
+        {
+          provide: CollectionTransport,
+          useValue: {
+            list: () => Promise.resolve([]),
+            create: () => Promise.reject('no'),
+            get: () => Promise.reject('no'),
+            update: () => Promise.reject('no'),
+            remove: () => Promise.resolve(),
+            listItems: () => Promise.resolve({ items: [], hasMore: false }),
+            addItems: () => Promise.reject('no'),
+            removeItem: () => Promise.reject('no'),
           },
         },
       ],

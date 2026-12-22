@@ -30,7 +30,7 @@ La interfaz pide acciones y muestra estado. No abre la base de datos, no mueve a
 | --- | --- | --- |
 | Interfaz | Navegación, listas, formularios, reproductor visible y progreso | Angular y TypeScript |
 | Aplicación | Casos de uso: importar, editar, reproducir, descargar, reconciliar, recuperar operaciones | Rust |
-| Datos | Fichas, archivos físicos, vínculos, playlists, lotes de descarga, diario y ajustes | SQLite, mediante un módulo de acceso usado solo por la capa de aplicación |
+| Datos | Fichas, archivos físicos, vínculos, playlists, colecciones, lotes de descarga, diario y ajustes | SQLite, mediante un módulo de acceso usado solo por la capa de aplicación |
 | Archivos | Medios administrados e imágenes | Sistema de archivos |
 | Adaptadores | Motor, descarga y etiquetas | Interfaces internas. La implementación del motor se elige al comienzo del desarrollo |
 
@@ -129,12 +129,15 @@ Es una navegación provisional: no hay rutas ni URL, y la sección no se conserv
 | Componente | Implementado | Previsto, no implementado |
 | --- | --- | --- |
 | `SidebarComponent` | Logotipo y nombre. `nav` «Bibliotecas» con un botón por biblioteca, marcado con `aria-current="page"` cuando está activo. Sección PLAYLISTS: alta, grupos desplegables de Música, Vídeos y Películas, y apertura por identificador. Cada grupo lista solo las playlists de esa biblioteca, en el mismo orden del catálogo. Los grupos empiezan expandidos y su estado dura la sesión. Siguen visibles al cambiar de sección. Una playlist sin biblioteca aparece en «Sin biblioteca» solo si existe esa fila. El nombre completo queda en el nombre accesible y en `title`. Por debajo de 900 px un panel muestra los grupos y los nombres. Entrada «Diagnóstico» al pie, solo en desarrollo | Reproducción desde una playlist |
-| `LibraryViewComponent` | Recibe la biblioteca con `input.required`. Muestra el encabezado, la búsqueda, los favoritos, la lista o la cuadrícula y, desde F6.2, «Añadir a playlist»: selecciona una o varias fichas de esa biblioteca y las añade a una playlist de la misma biblioteca, sin cambiar la búsqueda, los favoritos ni las páginas cargadas en `LibraryCatalog` | Reproducción desde una ficha |
+| `LibraryViewComponent` | Recibe la biblioteca con `input.required`. Muestra el conmutador Biblioteca \| Colecciones, el encabezado, la búsqueda, los favoritos, la lista o la cuadrícula, «Añadir a playlist» y, desde F6.3, «Añadir a colección». Al pasar a Colecciones, la vista de fichas se oculta y no se destruye: se conservan la búsqueda, Favoritos, las páginas cargadas y el desplazamiento. Con cambios sin guardar, el aviso de F5.1 bloquea el cambio de vista | Reproducción desde una ficha |
+| `LibraryCollectionsComponent` | Lista las colecciones de la biblioteca activa, en lista o cuadrícula. Crea, renombra, abre y elimina. El borrado pide confirmación y no borra fichas ni archivos | Imagen propia de la colección |
+| `CollectionViewComponent` | Nombre, descripción, orden Título o Año, fichas en lista o cuadrícula, añadir con un selector de esa biblioteca y quitar una ficha. Quitar no borra la ficha | Reproducción de la colección |
+| `CollectionPickerComponent` | Selector de fichas de la biblioteca de la colección. Usa `LibraryTransport`, no `LibraryCatalog` | — |
 | `PlaylistViewComponent` | Nombre, biblioteca, apariciones numeradas, añadir fichas con un selector de esa biblioteca, quitar una aparición, reordenar con subir y bajar o arrastrando dentro de la misma playlist, renombrar y eliminar. El borrado pide confirmación con el nombre y la biblioteca. Una playlist sin biblioteca se muestra y no se modifica | Reproducción de las apariciones |
 | `NowPlayingPanelComponent` | Título «Ahora suena» y un hueco cuadrado con el estado «Sin reproducción» | Portada, vídeo original o vídeo asociado del elemento en reproducción |
 | `PlayerBarComponent` | «Nada en reproducción», botones anterior, reproducir y siguiente, barra de posición y volumen. Todos deshabilitados, con nombre accesible y un `title` que avisa de que el reproductor llegará más adelante | Conexión con el controlador único de reproducción en Rust |
 
-Los componentes de layout no ejecutan SQL. El menú y la vista de playlist piden las playlists a `PlaylistCatalog`, que usa `PlaylistTransport`. Las apariciones las pide `PlaylistItemsCatalog`. El selector de la playlist lista fichas con `LibraryTransport`, no con `LibraryCatalog`.
+Los componentes de layout no ejecutan SQL. El menú y la vista de playlist piden las playlists a `PlaylistCatalog`, que usa `PlaylistTransport`. Las apariciones las pide `PlaylistItemsCatalog`. El selector de la playlist lista fichas con `LibraryTransport`, no con `LibraryCatalog`. Las colecciones las pide `CollectionCatalog`. Las fichas de una colección las pide `CollectionItemsCatalog`. El selector de la colección también usa `LibraryTransport`.
 
 ### Componentes reutilizables
 
@@ -249,12 +252,12 @@ En la barra de iconos los textos siguen en el DOM, ocultos solo visualmente, y c
 
 ### Límites actuales de F1.3
 
-- Desde F4.1, Música, Vídeos y Películas muestran sus fichas en cuadrícula o en lista. Desde F6.1, el menú lista las playlists agrupadas por biblioteca, permite crearlas, renombrarlas y borrarlas. Desde F6.2, la playlist abierta muestra sus apariciones, permite añadir fichas de su biblioteca, quitar una aparición y reordenarlas. La misma ficha puede aparecer varias veces. Quitar una aparición no borra la ficha, sus imágenes ni el archivo. Por debajo de 900 px las acciones de cada aparición pasan a otra fila.
+- Desde F4.1, Música, Vídeos y Películas muestran sus fichas en cuadrícula o en lista. Desde F6.1, el menú lista las playlists agrupadas por biblioteca, permite crearlas, renombrarlas y borrarlas. Desde F6.2, la playlist abierta muestra sus apariciones, permite añadir fichas de su biblioteca, quitar una aparición y reordenarlas. La misma ficha puede aparecer varias veces. Quitar una aparición no borra la ficha, sus imágenes ni el archivo. Por debajo de 900 px las acciones de cada aparición pasan a otra fila. Desde F6.3, cada biblioteca tiene las vistas Biblioteca y Colecciones. Las colecciones de esa biblioteca se crean, renombran, abren y eliminan. Una ficha se añade desde la colección o desde la biblioteca y se quita sin borrar la ficha. El menú lateral no gana una sección de colecciones.
 - La barra inferior y el panel derecho no reproducen nada. Sus controles están deshabilitados.
 - Por debajo de 900 px el panel derecho no tiene alternativa. Conserva su área propia en la rejilla y su componente independiente para mostrarse más adelante como panel desplegable o vista alternativa, pero eso no está implementado.
 - Desde F4.2, la biblioteca activa tiene un cuadro de búsqueda por título, artista y álbum. La espera es de 300 ms. Al cambiar el texto se retiran las fichas visibles hasta que llega la página nueva. Por debajo de 900 px el cuadro pasa a su propia fila. Desde F4.3, cada ficha tiene un botón de favorito en lista y en cuadrícula, y la cabecera tiene el filtro «Favoritos». Ese filtro se apaga al cambiar de biblioteca y no se recuerda al cerrar. El valor de cada ficha sí se guarda. Con el filtro activo, confirmar un cambio vuelve a pedir la primera página y conserva la búsqueda. Por debajo de 900 px el filtro queda en la fila de los demás controles. Desde F4.4, la ficha se abre encima del listado sin perder la biblioteca, la búsqueda, el filtro, la vista, las páginas cargadas ni el desplazamiento. El detalle muestra los datos guardados, la imagen seleccionada y el estado ya registrado del archivo principal. No comprueba el disco. Por debajo de 900 px la portada y los datos se apilan. Desde F5.1, esa ficha edita título, artista, álbum, género y año. El detalle y el formulario están en su propio componente. Con cambios sin guardar, cambiar de sección pide confirmación. Desde F5.2, en modo lectura se elige una imagen JPEG, PNG, GIF o BMP o se restaura la incrustada. Mientras se editan los textos, esas acciones no están. El listado cambia la imagen de esa ficha sin volver a pedir la página. No hay descargas ni ajustes en la interfaz. Desde F3.2, Música, Vídeos y Películas tienen un acceso Importar: elige archivos o una carpeta, la biblioteca de destino, y puede copiar o mover. Desde F4.1, al guardar una ficha la biblioteca visible se actualiza sin reiniciar; si hay una búsqueda activa, la recarga conserva ese texto. Las subcarpetas no se recorren; importarlas está pendiente de decidir.
 - No hay router: la navegación es el signal de `NavigationService`.
-- Las llamadas a Rust de la interfaz son el puente de diagnóstico, el motor experimental de desarrollo, el estado de la carpeta, la importación, desde F4.1 `library_list`, desde F4.3 `library_set_favorite`, desde F4.4 `library_get_item`, desde F5.1 `library_update_item`, desde F5.2 `library_set_cover` y `library_restore_cover`, desde F6.1 `playlist_list`, `playlist_create`, `playlist_rename` y `playlist_delete`, y desde F6.2 `playlist_items_list`, `playlist_items_add`, `playlist_items_remove` y `playlist_items_reorder`.
+- Las llamadas a Rust de la interfaz son el puente de diagnóstico, el motor experimental de desarrollo, el estado de la carpeta, la importación, desde F4.1 `library_list`, desde F4.3 `library_set_favorite`, desde F4.4 `library_get_item`, desde F5.1 `library_update_item`, desde F5.2 `library_set_cover` y `library_restore_cover`, desde F6.1 `playlist_list`, `playlist_create`, `playlist_rename` y `playlist_delete`, desde F6.2 `playlist_items_list`, `playlist_items_add`, `playlist_items_remove` y `playlist_items_reorder`, y desde F6.3 `collection_list`, `collection_create`, `collection_get`, `collection_update`, `collection_delete`, `collection_items_list`, `collection_items_add` y `collection_items_remove`.
 - Las portadas no salen del disco de la persona ni del protocolo general de archivos. Un esquema propio `cover` responde solo a `GET` de una imagen registrada en `media_images` cuya ruta, después de decodificarla, está dentro de la carpeta de imágenes del identificador y no es un enlace ni un punto de unión. La política de contenido permite `http://cover.localhost` y `https://cover.localhost` en `img-src`, en el encabezado de producción y en la etiqueta meta que usa el servidor de desarrollo. No se añade `asset:` ni un alcance de disco.
 
 ## Comunicación entre interfaz y Rust
@@ -275,13 +278,14 @@ El estado de reproducción vive en Rust. Así, cambiar de ruta en Angular no cre
 | Recuperación | Reanudar o revisar operaciones de archivo incompletas al arrancar |
 | Metadatos | Ediciones de cada ficha, prioridad de esos cambios e imágenes propias de la ficha |
 | Playlists | Creación, orden y varias apariciones de una misma ficha |
+| Colecciones | Grupos de fichas de una biblioteca, sin orden de reproducción |
 | Reproducción | Un solo controlador: cola, aleatorio, repetición, pistas, subtítulos y posición de películas |
 | Presentación visual | Elegir portada, vídeo original o vídeo asociado para el panel |
 | Reconciliación | Comparar el disco con los archivos físicos y reflejar el estado en todas sus fichas |
 | Descargas | Lotes, vista previa, posición de origen, cancelación, reintentos, duplicados y alta del resultado |
 | Ajustes | Preferencias locales de la aplicación |
 
-Colecciones y categorías no tienen módulo cerrado. Cuando se definan, entrarán con tablas nuevas, descritas en [DATABASE.md](DATABASE.md), sin reescribir las tablas ya existentes.
+Las colecciones tienen módulo propio desde F6.3 y usan las tablas de la migración 2. Las categorías no tienen módulo cerrado. Cuando se definan, entrarán con tablas nuevas, descritas en [DATABASE.md](DATABASE.md), sin reescribir las tablas ya existentes.
 
 ## Identidad del archivo y fichas
 
@@ -297,7 +301,7 @@ Una importación confirmada crea una ficha en la biblioteca elegida y un víncul
 
 Cada ficha conserva sus metadatos personalizados y sus imágenes. Cambiar la portada de una ficha no cambia la de otra ni el archivo multimedia. La duración real del archivo no es un campo editable: la actualizan el archivo y el motor.
 
-Quitar una ficha borra sus vínculos, sus apariciones en playlists y sus filas de imagen. No borra el archivo físico, aunque fuera la última ficha que lo usaba. Las copias de imagen gestionadas se intentan borrar después de confirmar SQLite, solo cuando ya no tienen referencias y ninguna operación pendiente las nombra. Si ese borrado físico falla, la ficha confirmada no se deshace y no se eliminan otros archivos. Al arrancar no se barre la carpeta de imágenes.
+Quitar una ficha borra sus vínculos, sus apariciones en playlists, sus vínculos de colección y sus filas de imagen. No borra el archivo físico, aunque fuera la última ficha que lo usaba. Las demás fichas de esas colecciones siguen. Las copias de imagen gestionadas se intentan borrar después de confirmar SQLite, solo cuando ya no tienen referencias y ninguna operación pendiente las nombra. Si ese borrado físico falla, la ficha confirmada no se deshace y no se eliminan otros archivos. Al arrancar no se barre la carpeta de imágenes.
 
 ## Flujos principales
 
@@ -459,7 +463,7 @@ Hay tres almacenes. El diario de copia y movimiento vive dentro de SQLite, no en
 
 | Almacén | Contenido |
 | --- | --- |
-| SQLite | Fichas, archivos físicos, vínculos, imágenes referenciadas, playlists, lotes, diario de operaciones y ajustes |
+| SQLite | Fichas, archivos físicos, vínculos, imágenes referenciadas, playlists, colecciones, lotes, diario de operaciones y ajustes |
 | Carpeta administrada | Archivos de música, vídeo y películas copiados o movidos. Un fichero ocupa un solo sitio aunque tenga varias fichas. Una referencia externa no se copia aquí |
 | Carpeta de imágenes | Portadas extraídas, imágenes personalizadas, pósters y miniaturas. Pertenecen a la ficha que las referencia. Un archivo de imagen sin referencias se conserva si su borrado falló o si una operación pendiente todavía lo nombra |
 

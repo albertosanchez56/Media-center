@@ -7,7 +7,7 @@ Cada tarea es un incremento pequeño. No se inicia una tarea hasta cerrar las de
 
 Leyenda de estados: pendiente, bloqueada, en curso, hecha.
 
-Las tareas hechas de la fase 0 son documentación. F1.1 dejó una aplicación de escritorio vacía. F1.2 añadió un comando de prueba de Rust invocado desde la interfaz. F1.3 colocó el armazón visual de cuatro zonas sin datos reales. F1.4 y F1.5 estudiaron la integración de libmpv en el diagnóstico de desarrollo y eligieron libmpv dentro del proceso (DC-17). F3.1 permite elegir archivos o una carpeta y la biblioteca de destino. F3.2 los copia o los mueve a la carpeta administrada y crea la ficha principal. F3.3 rellena esa ficha con las etiquetas que el archivo ya trae y guarda la portada incrustada cuando el formato se puede leer. F4.1 muestra las fichas de Música, Vídeos y Películas en lista y en cuadrícula. F4.2 filtra la biblioteca activa por título, artista o álbum. F4.3 marca cada ficha como favorita y filtra la biblioteca activa por esas fichas. La edición de los campos de la ficha, la portada y la descripción de un vídeo o una película están hechas. F6.1 crea, renombra y elimina playlists de una biblioteca. El menú las agrupa por biblioteca. F6.2 añade, quita y reordena apariciones. La preferencia visual, la reproducción y las descargas para la persona usuaria no han empezado.
+Las tareas hechas de la fase 0 son documentación. F1.1 dejó una aplicación de escritorio vacía. F1.2 añadió un comando de prueba de Rust invocado desde la interfaz. F1.3 colocó el armazón visual de cuatro zonas sin datos reales. F1.4 y F1.5 estudiaron la integración de libmpv en el diagnóstico de desarrollo y eligieron libmpv dentro del proceso (DC-17). F3.1 permite elegir archivos o una carpeta y la biblioteca de destino. F3.2 los copia o los mueve a la carpeta administrada y crea la ficha principal. F3.3 rellena esa ficha con las etiquetas que el archivo ya trae y guarda la portada incrustada cuando el formato se puede leer. F4.1 muestra las fichas de Música, Vídeos y Películas en lista y en cuadrícula. F4.2 filtra la biblioteca activa por título, artista o álbum. F4.3 marca cada ficha como favorita y filtra la biblioteca activa por esas fichas. La edición de los campos de la ficha, la portada y la descripción de un vídeo o una película están hechas. F6.1 crea, renombra y elimina playlists de una biblioteca. El menú las agrupa por biblioteca. F6.2 añade, quita y reordena apariciones. F6.3 crea colecciones de una biblioteca. La preferencia visual, la reproducción y las descargas para la persona usuaria no han empezado.
 
 ## Fase 0 — Cerrar la planificación
 
@@ -285,9 +285,9 @@ Objetivo: corregir la información de la ficha sin tocar el archivo.
   - La descripción se conserva en SQLite, asociada a esa ficha.
   - Una canción no exige descripción para poderse guardar.
 
-## Fase 6 — Playlists
+## Fase 6 — Playlists y colecciones
 
-Objetivo: agrupar fichas en un orden de reproducción.
+Objetivo: agrupar fichas en playlists ordenadas y en colecciones de una biblioteca.
 
 ### F6.1 Crear y eliminar playlists
 
@@ -312,13 +312,16 @@ Objetivo: agrupar fichas en un orden de reproducción.
 
 ### F6.3 Colecciones
 
-- **Estado:** bloqueada
-- **Depende de:** una definición de colección en [DECISIONS.md](DECISIONS.md)
-- **Descripción:** Implementar colecciones según la definición que se apruebe, mediante una migración que solo añada tablas nuevas.
+- **Estado:** hecha el 2026-12-22
+- **Depende de:** F4.1 y la definición de colección en DC-23
+- **Descripción:** Cada biblioteca tiene las vistas Biblioteca y Colecciones. Una colección pertenece a esa biblioteca, tiene nombre y descripción opcional, y no tiene imagen propia. Se crea, renombra, abre y elimina por identificador. Se añaden fichas desde la colección abierta y desde la biblioteca. Una ficha puede estar en varias colecciones y solo una vez en cada una. Rust rechaza una ficha de otra biblioteca dentro de una transacción `IMMEDIATE`. Las fichas se ordenan por título o por año, con las fichas sin año al final. No hay orden manual. Quitar una ficha o borrar la colección no borra fichas, imágenes ni archivos. Al pasar a Colecciones se conservan la búsqueda, Favoritos, las páginas cargadas y el desplazamiento de Biblioteca. El menú lateral no gana una sección permanente. La migración 2 crea `collections` y `collection_items`. La migración 1 no cambia. No empieza F6.4.
 - **Criterios de aceptación:**
-  - Los criterios funcionales se escribirán al aprobar la definición.
-  - La migración no modifica columnas de las tablas iniciales para representar la colección.
-  - Hasta entonces, la tarea no se da por empezada.
+  - Una colección nueva aparece en la vista Colecciones de su biblioteca.
+  - Una ficha puede pertenecer a varias colecciones y no se repite dentro de una.
+  - Una ficha de otra biblioteca no entra.
+  - Eliminar la colección o quitar una ficha deja las fichas, las imágenes y los archivos.
+  - Las fichas se pueden ordenar por título o por año. Al cerrar y volver a abrir, el orden vuelve a Título.
+  - La migración no modifica columnas de las tablas iniciales.
 
 ### F6.4 Categorías personalizadas
 
@@ -632,8 +635,8 @@ Podrán entrar en una hoja de ruta posterior cuando se decida abordarlas.
 
 1. La documentación de planificación queda en F0.1, F0.2, F0.3 y F0.4. El esquema inicial está aprobado y la migración 1 ya está creada.
 2. La fase 1 está hecha: ventana, puente, armazón e integración de libmpv dentro del proceso (DC-17).
-3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. F4.2 filtra esa biblioteca por título, artista o álbum. F4.3 marca favoritos y filtra la biblioteca activa por ellos. F4.4 abre la ficha y muestra sus datos, su imagen y el estado ya registrado del archivo, sin comprobar el disco. F5.1 edita título, artista, álbum, género y año de la ficha sin tocar el archivo. F5.2 elige y restaura la portada o el póster de esa ficha. F5.3 guarda la descripción de un vídeo o una película. F6.1 crea, renombra y elimina playlists de una biblioteca, agrupadas en el menú. F6.2 añade, quita y reordena apariciones. La detección de archivos ausentes sigue en F9.1. La escritura de etiquetas sigue en DP-11.
-4. Importar, consultar, editar y crear playlists (fases 3 a 6). F6.1 y F6.2 están hechas. F6.3 sigue bloqueada.
+3. F2.1, F2.2, F2.3, F3.1, F3.2, F3.3, F3.4 y F3.5 están hechas. La ficha de un MP3, FLAC o M4A/MP4 usa las etiquetas leídas y, si hay portada admitida, la guarda aparte. MKV y WebM quedan con el título provisional. Un MP4 con vídeo entra en la biblioteca elegida y no se reclasifica. F3.5 crea otra ficha, en otra biblioteca, sobre un archivo que ya está en la carpeta administrada y en `stored_files`, sin copiarlo y sin usar la ruta original como identidad. F4.1 muestra la lista y la cuadrícula de cada biblioteca. F4.2 filtra esa biblioteca por título, artista o álbum. F4.3 marca favoritos y filtra la biblioteca activa por ellos. F4.4 abre la ficha y muestra sus datos, su imagen y el estado ya registrado del archivo, sin comprobar el disco. F5.1 edita título, artista, álbum, género y año de la ficha sin tocar el archivo. F5.2 elige y restaura la portada o el póster de esa ficha. F5.3 guarda la descripción de un vídeo o una película. F6.1 crea, renombra y elimina playlists de una biblioteca, agrupadas en el menú. F6.2 añade, quita y reordena apariciones. F6.3 crea colecciones de una biblioteca. La detección de archivos ausentes sigue en F9.1. La escritura de etiquetas sigue en DP-11.
+4. Importar, consultar, editar y crear playlists y colecciones (fases 3 a 6). F6.1, F6.2 y F6.3 están hechas. F6.4 sigue bloqueada.
 5. Completar la reproducción y el vídeo asociado (fases 7 y 8) con la integración ya elegida.
 6. Añadir la reconciliación de archivos y las descargas por lotes (fases 9 y 10).
 7. Dejar la escritura opcional de etiquetas y el recorrido funcional (fase 11).

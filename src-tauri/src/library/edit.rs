@@ -124,7 +124,11 @@ fn apply_update(
     }
     let draft = Draft {
         title: trim_text(&request.title, TEXT_LIMIT, "El título es demasiado largo.")?,
-        artist: trim_text(&request.artist, TEXT_LIMIT, "El artista es demasiado largo.")?,
+        artist: trim_text(
+            &request.artist,
+            TEXT_LIMIT,
+            "El artista es demasiado largo.",
+        )?,
         album: trim_text(&request.album, TEXT_LIMIT, "El álbum es demasiado largo.")?,
         genre: trim_text(&request.genre, TEXT_LIMIT, "El género es demasiado largo.")?,
         year: checked_year(request.year)?,
@@ -162,8 +166,15 @@ fn apply_update(
                     &stored.description,
                 )));
             }
-            let edited = rewrite_protections(&stored.edited, &stored.snapshot, &draft, description.as_deref());
-            let saved_description = description.clone().unwrap_or_else(|| stored.description.clone());
+            let edited = rewrite_protections(
+                &stored.edited,
+                &stored.snapshot,
+                &draft,
+                description.as_deref(),
+            );
+            let saved_description = description
+                .clone()
+                .unwrap_or_else(|| stored.description.clone());
             if let Some(text) = &description {
                 tx.execute(
                     "UPDATE media_items
@@ -368,29 +379,73 @@ fn is_editable(name: &str, with_description: bool) -> bool {
 
 /// Conserva la forma JSON ya guardada y cualquier nombre que este editor no trata.
 /// `description` solo entra cuando la biblioteca es vídeo o película.
-fn rewrite_protections(existing: &str, snapshot: &str, draft: &Draft, description: Option<&str>) -> String {
-    let parsed = serde_json::from_str::<Value>(existing).unwrap_or_else(|_| Value::Array(Vec::new()));
+fn rewrite_protections(
+    existing: &str,
+    snapshot: &str,
+    draft: &Draft,
+    description: Option<&str>,
+) -> String {
+    let parsed =
+        serde_json::from_str::<Value>(existing).unwrap_or_else(|_| Value::Array(Vec::new()));
     let names = listed_names(&parsed);
     let imported = imported_from(snapshot);
     let with_description = description.is_some();
     let mut protect = vec![
-        ("title", protect_text(names.contains("title"), imported.title.as_deref(), &draft.title)),
-        ("artist", protect_text(names.contains("artist"), imported.artist.as_deref(), &draft.artist)),
-        ("album", protect_text(names.contains("album"), imported.album.as_deref(), &draft.album)),
-        ("genre", protect_text(names.contains("genre"), imported.genre.as_deref(), &draft.genre)),
-        ("year", protect_year(names.contains("year"), imported.year, draft.year)),
+        (
+            "title",
+            protect_text(
+                names.contains("title"),
+                imported.title.as_deref(),
+                &draft.title,
+            ),
+        ),
+        (
+            "artist",
+            protect_text(
+                names.contains("artist"),
+                imported.artist.as_deref(),
+                &draft.artist,
+            ),
+        ),
+        (
+            "album",
+            protect_text(
+                names.contains("album"),
+                imported.album.as_deref(),
+                &draft.album,
+            ),
+        ),
+        (
+            "genre",
+            protect_text(
+                names.contains("genre"),
+                imported.genre.as_deref(),
+                &draft.genre,
+            ),
+        ),
+        (
+            "year",
+            protect_year(names.contains("year"), imported.year, draft.year),
+        ),
     ];
     if let Some(saved) = description {
         protect.push((
             "description",
-            protect_text(names.contains("description"), imported.description.as_deref(), saved),
+            protect_text(
+                names.contains("description"),
+                imported.description.as_deref(),
+                saved,
+            ),
         ));
     }
     let rewritten = match parsed {
         Value::Array(items) => {
             let mut kept: Vec<Value> = items
                 .into_iter()
-                .filter(|item| item.as_str().is_none_or(|name| !is_editable(name, with_description)))
+                .filter(|item| {
+                    item.as_str()
+                        .is_none_or(|name| !is_editable(name, with_description))
+                })
                 .collect();
             for (name, on) in protect {
                 if on {
@@ -520,10 +575,8 @@ mod tests {
     }
 
     fn column(db: &Database, id: i64, sql: &str) -> String {
-        db.with_connection(|connection| {
-            connection.query_row(sql, [id], |row| row.get(0))
-        })
-        .unwrap()
+        db.with_connection(|connection| connection.query_row(sql, [id], |row| row.get(0)))
+            .unwrap()
     }
 
     fn names(json: &str) -> BTreeSet<String> {
@@ -540,7 +593,13 @@ mod tests {
         let snapshot = r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999,"description":"Notas"}"#;
         let id = db
             .with_connection(|connection| {
-                let item = insert_item(connection, "music", "Cancion", snapshot, r#"["description","favorite"]"#);
+                let item = insert_item(
+                    connection,
+                    "music",
+                    "Cancion",
+                    snapshot,
+                    r#"["description","favorite"]"#,
+                );
                 connection
                     .execute(
                         "INSERT INTO stored_files (
@@ -585,9 +644,27 @@ mod tests {
         assert_eq!(again.artist, "");
         assert_eq!(again.year, None);
         assert_eq!(again.imported.title.as_deref(), Some("Cancion"));
-        assert_eq!(column(&reopened, id, "SELECT imported_snapshot FROM media_items WHERE id = ?1"), snapshot);
-        assert_eq!(column(&reopened, id, "SELECT description FROM media_items WHERE id = ?1"), "Notas");
-        let protected = names(&column(&reopened, id, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        assert_eq!(
+            column(
+                &reopened,
+                id,
+                "SELECT imported_snapshot FROM media_items WHERE id = ?1"
+            ),
+            snapshot
+        );
+        assert_eq!(
+            column(
+                &reopened,
+                id,
+                "SELECT description FROM media_items WHERE id = ?1"
+            ),
+            "Notas"
+        );
+        let protected = names(&column(
+            &reopened,
+            id,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        ));
         assert!(protected.contains("title"));
         assert!(protected.contains("artist"));
         assert!(protected.contains("album"));
@@ -609,7 +686,8 @@ mod tests {
     fn editing_one_field_keeps_previous_protections() {
         let scratch = Scratch::new();
         let db = database(&scratch);
-        let snapshot = r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999}"#;
+        let snapshot =
+            r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999}"#;
         let id = db
             .with_connection(|connection| {
                 Ok(insert_item(
@@ -627,16 +705,31 @@ mod tests {
         let ItemUpdateResult::Saved { .. } = update_item(&db, &change).unwrap() else {
             panic!("tendría que guardar");
         };
-        let stored = column(&db, id, "SELECT user_edited_fields FROM media_items WHERE id = ?1");
+        let stored = column(
+            &db,
+            id,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        );
         let value: Value = serde_json::from_str(&stored).unwrap();
         let Value::Array(items) = value else {
             panic!("conserva el array: {stored}");
         };
-        assert!(items.iter().any(|item| item.as_str() == Some("description")));
+        assert!(
+            items
+                .iter()
+                .any(|item| item.as_str() == Some("description"))
+        );
         assert!(items.iter().any(|item| item.as_str() == Some("title")));
         assert!(items.iter().any(|item| item.as_str() == Some("artist")));
         assert!(items.iter().any(|item| item == &Value::Number(42.into())));
-        assert_eq!(column(&db, id, "SELECT imported_snapshot FROM media_items WHERE id = ?1"), snapshot);
+        assert_eq!(
+            column(
+                &db,
+                id,
+                "SELECT imported_snapshot FROM media_items WHERE id = ?1"
+            ),
+            snapshot
+        );
 
         let object_id = db
             .with_connection(|connection| {
@@ -677,7 +770,11 @@ mod tests {
         let mut change = request(id, "music", "Cancion");
         change.genre = "Jazz".into();
         update_item(&db, &change).unwrap();
-        let protected = names(&column(&db, id, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        let protected = names(&column(
+            &db,
+            id,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        ));
         assert!(protected.contains("genre"));
         assert!(!protected.contains("title"));
         let detail = super::super::get_item(&db, "music", id).unwrap();
@@ -689,7 +786,11 @@ mod tests {
         title_restore.base_genre = "Jazz".into();
         title_restore.genre = "Jazz".into();
         update_item(&db, &title_restore).unwrap();
-        let still = names(&column(&db, id, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        let still = names(&column(
+            &db,
+            id,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        ));
         assert!(still.contains("genre"));
 
         db.with_connection(|connection| {
@@ -705,20 +806,37 @@ mod tests {
         back.base_genre = "Jazz".into();
         back.genre = "Jazz".into();
         update_item(&db, &back).unwrap();
-        let after = names(&column(&db, id, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        let after = names(&column(
+            &db,
+            id,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        ));
         assert!(!after.contains("title"));
         assert!(after.contains("genre"));
-        assert_eq!(column(&db, id, "SELECT title FROM media_items WHERE id = ?1"), "Cancion");
-        assert_eq!(column(&db, id, "SELECT imported_snapshot FROM media_items WHERE id = ?1"), snapshot);
+        assert_eq!(
+            column(&db, id, "SELECT title FROM media_items WHERE id = ?1"),
+            "Cancion"
+        );
+        assert_eq!(
+            column(
+                &db,
+                id,
+                "SELECT imported_snapshot FROM media_items WHERE id = ?1"
+            ),
+            snapshot
+        );
     }
 
     #[test]
     fn a_newer_edit_conflicts_but_a_favorite_does_not() {
         let scratch = Scratch::new();
         let db = database(&scratch);
-        let snapshot = r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999}"#;
+        let snapshot =
+            r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999}"#;
         let id = db
-            .with_connection(|connection| Ok(insert_item(connection, "music", "Cancion", snapshot, "{}")))
+            .with_connection(|connection| {
+                Ok(insert_item(connection, "music", "Cancion", snapshot, "{}"))
+            })
             .unwrap();
         db.with_connection(|connection| {
             connection.execute("UPDATE media_items SET title = 'Ajena' WHERE id = ?1", [id])?;
@@ -730,7 +848,10 @@ mod tests {
             panic!("tendría que avisar del conflicto");
         };
         assert_eq!(detail.title, "Ajena");
-        assert_eq!(column(&db, id, "SELECT title FROM media_items WHERE id = ?1"), "Ajena");
+        assert_eq!(
+            column(&db, id, "SELECT title FROM media_items WHERE id = ?1"),
+            "Ajena"
+        );
 
         db.with_connection(|connection| {
             connection.execute(
@@ -746,7 +867,11 @@ mod tests {
         };
         assert!(detail.favorite);
         assert_eq!(detail.title, "Mia");
-        let protected = names(&column(&db, id, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        let protected = names(&column(
+            &db,
+            id,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        ));
         assert!(protected.contains("title"));
         assert!(!protected.contains("favorite"));
     }
@@ -757,7 +882,8 @@ mod tests {
         let media = scratch.path.join("compartido.mp4");
         fs::write(&media, b"same-bytes").unwrap();
         let db = database(&scratch);
-        let snapshot = r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999}"#;
+        let snapshot =
+            r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999}"#;
         let (music, video) = db
             .with_connection(|connection| {
                 connection
@@ -786,15 +912,28 @@ mod tests {
             .unwrap();
         let saved = update_item(&db, &request(music, "music", "Solo musica")).unwrap();
         assert!(matches!(saved, ItemUpdateResult::Saved { .. }));
-        assert_eq!(column(&db, video, "SELECT title FROM media_items WHERE id = ?1"), "Concierto");
-        assert_eq!(column(&db, video, "SELECT user_edited_fields FROM media_items WHERE id = ?1"), "{}");
+        assert_eq!(
+            column(&db, video, "SELECT title FROM media_items WHERE id = ?1"),
+            "Concierto"
+        );
+        assert_eq!(
+            column(
+                &db,
+                video,
+                "SELECT user_edited_fields FROM media_items WHERE id = ?1"
+            ),
+            "{}"
+        );
         assert_eq!(fs::read(&media).unwrap(), b"same-bytes");
 
         let mut blocked = request(music, "music", "No llega");
         blocked.base_title = "Solo musica".into();
         let error = update_item_uncommitted(&db, &blocked).unwrap_err();
         assert_eq!(error, "No se han podido guardar los cambios.");
-        assert_eq!(column(&db, music, "SELECT title FROM media_items WHERE id = ?1"), "Solo musica");
+        assert_eq!(
+            column(&db, music, "SELECT title FROM media_items WHERE id = ?1"),
+            "Solo musica"
+        );
         assert_eq!(fs::read(&media).unwrap(), b"same-bytes");
     }
 
@@ -802,22 +941,46 @@ mod tests {
     fn invalid_values_and_a_missing_card_do_not_write() {
         let scratch = Scratch::new();
         let db = database(&scratch);
-        let snapshot = r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999}"#;
+        let snapshot =
+            r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999}"#;
         let id = db
-            .with_connection(|connection| Ok(insert_item(connection, "music", "Cancion", snapshot, "{}")))
+            .with_connection(|connection| {
+                Ok(insert_item(connection, "music", "Cancion", snapshot, "{}"))
+            })
             .unwrap();
         let mut year = request(id, "music", "Cancion");
         year.year = Some(999);
         assert!(update_item(&db, &year).unwrap_err().contains("1000"));
         let mut long = request(id, "music", &"a".repeat(1025));
-        assert!(update_item(&db, &long).unwrap_err().contains("demasiado largo"));
+        assert!(
+            update_item(&db, &long)
+                .unwrap_err()
+                .contains("demasiado largo")
+        );
         long.title = "Cancion".into();
         long.library = "otra".into();
-        assert!(update_item(&db, &long).unwrap_err().contains("no es válida"));
+        assert!(
+            update_item(&db, &long)
+                .unwrap_err()
+                .contains("no es válida")
+        );
         assert!(update_item(&db, &request(id, "video", "Otra")).is_err());
-        assert_eq!(column(&db, id, "SELECT title FROM media_items WHERE id = ?1"), "Cancion");
-        assert_eq!(column(&db, id, "SELECT user_edited_fields FROM media_items WHERE id = ?1"), "{}");
-        assert_eq!(column(&db, id, "SELECT updated_at FROM media_items WHERE id = ?1"), WHEN);
+        assert_eq!(
+            column(&db, id, "SELECT title FROM media_items WHERE id = ?1"),
+            "Cancion"
+        );
+        assert_eq!(
+            column(
+                &db,
+                id,
+                "SELECT user_edited_fields FROM media_items WHERE id = ?1"
+            ),
+            "{}"
+        );
+        assert_eq!(
+            column(&db, id, "SELECT updated_at FROM media_items WHERE id = ?1"),
+            WHEN
+        );
     }
 
     #[test]
@@ -826,10 +989,16 @@ mod tests {
         let db = database(&scratch);
         let snapshot = r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999,"description":"Notas"}"#;
         let id = db
-            .with_connection(|connection| Ok(insert_item(connection, "music", "Cancion", snapshot, "{}")))
+            .with_connection(|connection| {
+                Ok(insert_item(connection, "music", "Cancion", snapshot, "{}"))
+            })
             .unwrap();
         update_item(&db, &request(id, "music", "Personal")).unwrap();
-        let edited = column(&db, id, "SELECT user_edited_fields FROM media_items WHERE id = ?1");
+        let edited = column(
+            &db,
+            id,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        );
         let current = CardDraft {
             title: "Personal".into(),
             artist: "Artista".into(),
@@ -867,11 +1036,20 @@ mod tests {
         let snapshot = r#"{"title":"Cancion","artist":"Artista","album":"Disco","genre":"Rock","year":1999,"description":"Notas"}"#;
         let id = db
             .with_connection(|connection| {
-                Ok(insert_item(connection, "music", "Cancion", snapshot, r#"["description","favorite"]"#))
+                Ok(insert_item(
+                    connection,
+                    "music",
+                    "Cancion",
+                    snapshot,
+                    r#"["description","favorite"]"#,
+                ))
             })
             .unwrap();
         db.with_connection(|connection| {
-            connection.execute("UPDATE media_items SET description = 'Ya importada' WHERE id = ?1", [id])?;
+            connection.execute(
+                "UPDATE media_items SET description = 'Ya importada' WHERE id = ?1",
+                [id],
+            )?;
             Ok(())
         })
         .unwrap();
@@ -883,9 +1061,23 @@ mod tests {
         };
         assert_eq!(detail.title, "Mia");
         assert_eq!(detail.description, "Ya importada");
-        assert_eq!(column(&db, id, "SELECT description FROM media_items WHERE id = ?1"), "Ya importada");
-        assert_eq!(column(&db, id, "SELECT imported_snapshot FROM media_items WHERE id = ?1"), snapshot);
-        let protected = names(&column(&db, id, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        assert_eq!(
+            column(&db, id, "SELECT description FROM media_items WHERE id = ?1"),
+            "Ya importada"
+        );
+        assert_eq!(
+            column(
+                &db,
+                id,
+                "SELECT imported_snapshot FROM media_items WHERE id = ?1"
+            ),
+            snapshot
+        );
+        let protected = names(&column(
+            &db,
+            id,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        ));
         assert!(protected.contains("description"));
         assert!(protected.contains("favorite"));
         assert!(protected.contains("title"));
@@ -949,12 +1141,50 @@ mod tests {
         };
         assert_eq!(detail.description, text);
         assert_eq!(detail.imported.description.as_deref(), Some("Notas"));
-        assert_eq!(column(&db, video, "SELECT description FROM media_items WHERE id = ?1"), text);
-        assert_eq!(column(&db, video, "SELECT imported_snapshot FROM media_items WHERE id = ?1"), snapshot);
-        assert_eq!(column(&db, music, "SELECT description FROM media_items WHERE id = ?1"), "Del audio");
-        assert_eq!(column(&db, music, "SELECT title FROM media_items WHERE id = ?1"), "Cancion");
-        assert_eq!(column(&db, music, "SELECT CAST(favorite AS TEXT) FROM media_items WHERE id = ?1"), "1");
-        assert_eq!(column(&db, music, "SELECT user_edited_fields FROM media_items WHERE id = ?1"), r#"["description"]"#);
+        assert_eq!(
+            column(
+                &db,
+                video,
+                "SELECT description FROM media_items WHERE id = ?1"
+            ),
+            text
+        );
+        assert_eq!(
+            column(
+                &db,
+                video,
+                "SELECT imported_snapshot FROM media_items WHERE id = ?1"
+            ),
+            snapshot
+        );
+        assert_eq!(
+            column(
+                &db,
+                music,
+                "SELECT description FROM media_items WHERE id = ?1"
+            ),
+            "Del audio"
+        );
+        assert_eq!(
+            column(&db, music, "SELECT title FROM media_items WHERE id = ?1"),
+            "Cancion"
+        );
+        assert_eq!(
+            column(
+                &db,
+                music,
+                "SELECT CAST(favorite AS TEXT) FROM media_items WHERE id = ?1"
+            ),
+            "1"
+        );
+        assert_eq!(
+            column(
+                &db,
+                music,
+                "SELECT user_edited_fields FROM media_items WHERE id = ?1"
+            ),
+            r#"["description"]"#
+        );
         let images: Vec<(i64, String)> = db
             .with_connection(|connection| {
                 let mut statement = connection.prepare(
@@ -964,14 +1194,28 @@ mod tests {
                 rows.collect::<Result<Vec<_>, _>>()
             })
             .unwrap();
-        assert_eq!(images, vec![(music, "embedded/music.jpg".into()), (video, "embedded/video.jpg".into())]);
-        let protected = names(&column(&db, video, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        assert_eq!(
+            images,
+            vec![
+                (music, "embedded/music.jpg".into()),
+                (video, "embedded/video.jpg".into())
+            ]
+        );
+        let protected = names(&column(
+            &db,
+            video,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        ));
         assert!(protected.contains("description"));
         assert!(protected.contains("title"));
         assert_eq!(fs::read(&media).unwrap(), b"same-bytes");
         assert_eq!(fs::metadata(&media).unwrap().modified().unwrap(), modified);
 
-        let edited = column(&db, video, "SELECT user_edited_fields FROM media_items WHERE id = ?1");
+        let edited = column(
+            &db,
+            video,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        );
         let current = CardDraft {
             title: "Cancion".into(),
             artist: "Artista".into(),
@@ -997,21 +1241,49 @@ mod tests {
         empty.base_description = text.into();
         empty.description = "   ".into();
         update_item(&db, &empty).unwrap();
-        assert_eq!(column(&db, video, "SELECT description FROM media_items WHERE id = ?1"), "");
-        assert!(names(&column(&db, video, "SELECT user_edited_fields FROM media_items WHERE id = ?1")).contains("description"));
+        assert_eq!(
+            column(
+                &db,
+                video,
+                "SELECT description FROM media_items WHERE id = ?1"
+            ),
+            ""
+        );
+        assert!(
+            names(&column(
+                &db,
+                video,
+                "SELECT user_edited_fields FROM media_items WHERE id = ?1"
+            ))
+            .contains("description")
+        );
 
         let mut restore = request(video, "video", "Personal");
         restore.base_title = "Personal".into();
         restore.base_description = String::new();
         restore.description = "Notas".into();
         update_item(&db, &restore).unwrap();
-        assert_eq!(column(&db, video, "SELECT description FROM media_items WHERE id = ?1"), "Notas");
-        let after = names(&column(&db, video, "SELECT user_edited_fields FROM media_items WHERE id = ?1"));
+        assert_eq!(
+            column(
+                &db,
+                video,
+                "SELECT description FROM media_items WHERE id = ?1"
+            ),
+            "Notas"
+        );
+        let after = names(&column(
+            &db,
+            video,
+            "SELECT user_edited_fields FROM media_items WHERE id = ?1",
+        ));
         assert!(!after.contains("description"));
         assert!(after.contains("title"));
 
         db.with_connection(|connection| {
-            connection.execute("UPDATE media_items SET description = 'Ajena' WHERE id = ?1", [video])?;
+            connection.execute(
+                "UPDATE media_items SET description = 'Ajena' WHERE id = ?1",
+                [video],
+            )?;
             Ok(())
         })
         .unwrap();
@@ -1023,8 +1295,18 @@ mod tests {
             panic!("una descripción más nueva es un conflicto");
         };
         assert_eq!(detail.description, "Ajena");
-        assert_eq!(column(&db, video, "SELECT title FROM media_items WHERE id = ?1"), "Personal");
-        assert_eq!(column(&db, video, "SELECT description FROM media_items WHERE id = ?1"), "Ajena");
+        assert_eq!(
+            column(&db, video, "SELECT title FROM media_items WHERE id = ?1"),
+            "Personal"
+        );
+        assert_eq!(
+            column(
+                &db,
+                video,
+                "SELECT description FROM media_items WHERE id = ?1"
+            ),
+            "Ajena"
+        );
 
         db.with_connection(|connection| {
             connection.execute(
@@ -1049,7 +1331,16 @@ mod tests {
         accepted.base_description = "Con favorito".into();
         accepted.description = long.clone();
         update_item(&db, &accepted).unwrap();
-        assert_eq!(column(&db, video, "SELECT description FROM media_items WHERE id = ?1").chars().count(), DESCRIPTION_LIMIT);
+        assert_eq!(
+            column(
+                &db,
+                video,
+                "SELECT description FROM media_items WHERE id = ?1"
+            )
+            .chars()
+            .count(),
+            DESCRIPTION_LIMIT
+        );
 
         let mut rejected = request(video, "video", "Personal");
         rejected.base_title = "Personal".into();
@@ -1058,10 +1349,23 @@ mod tests {
         let error = update_item(&db, &rejected).unwrap_err();
         assert_eq!(error, "La descripción es demasiado larga.");
         assert_eq!(
-            column(&db, video, "SELECT description FROM media_items WHERE id = ?1").chars().count(),
+            column(
+                &db,
+                video,
+                "SELECT description FROM media_items WHERE id = ?1"
+            )
+            .chars()
+            .count(),
             DESCRIPTION_LIMIT
         );
-        assert_eq!(column(&db, music, "SELECT description FROM media_items WHERE id = ?1"), "Del audio");
+        assert_eq!(
+            column(
+                &db,
+                music,
+                "SELECT description FROM media_items WHERE id = ?1"
+            ),
+            "Del audio"
+        );
         assert_eq!(fs::read(&media).unwrap(), b"same-bytes");
         assert_eq!(fs::metadata(&media).unwrap().modified().unwrap(), modified);
     }

@@ -1,0 +1,75 @@
+<header class="collections-header">
+  <div>
+    <p class="eyebrow">Colecciones</p>
+    <h1>{{ library().name }}</h1>
+  </div>
+  <div class="view-switch" role="group" aria-label="Presentación">
+    <button type="button" [attr.aria-pressed]="view() === 'grid'" (click)="view.set('grid')">Cuadrícula</button>
+    <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">Lista</button>
+  </div>
+  <button type="button" (click)="startCreate()" [disabled]="busy()">Nueva colección</button>
+</header>
+
+@if (creating() || editingId() !== null) {
+  <form class="collection-form" (submit)="$event.preventDefault(); save()">
+    <label>
+      Nombre
+      <input type="text" [value]="draftName()" (input)="onName($event)" [disabled]="busy()" />
+    </label>
+    <label>
+      Descripción
+      <textarea [value]="draftDescription()" (input)="onDescription($event)" [disabled]="busy()"></textarea>
+    </label>
+    <button type="submit" [disabled]="busy()">Guardar</button>
+    <button type="button" (click)="cancelForm()" [disabled]="busy()">Cancelar</button>
+  </form>
+}
+
+@if (confirmingId(); as id) {
+  <div class="confirm" role="alertdialog" aria-labelledby="delete-collection-title">
+    <p id="delete-collection-title">
+      ¿Eliminar la colección «{{ collections().find((entry) => entry.id === id)?.name }}» de {{ library().name }}?
+      Las fichas y los archivos no se borran.
+    </p>
+    <button type="button" class="danger" (click)="confirmDelete()" [disabled]="busy()">Eliminar colección</button>
+    <button type="button" (click)="confirmingId.set(null)" [disabled]="busy()">Cancelar</button>
+  </div>
+}
+
+@if (formError(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+
+@if (loading() && collections().length === 0) {
+  <p role="status">Cargando las colecciones…</p>
+} @else if (collections().length === 0) {
+  <app-empty-state
+    [icon]="library().icon"
+    heading="Todavía no hay colecciones"
+    text="Crea una colección para reunir fichas de esta biblioteca."
+  />
+} @else {
+  <div class="cards" [attr.data-view]="view()">
+    @for (collection of collections(); track collection.id) {
+      <article class="card" [attr.data-collection-id]="collection.id">
+        <button type="button" class="open-card" [attr.aria-label]="'Abrir ' + collection.name" (click)="opened.emit(collection.id)">
+          <span class="cover">
+            @if (imageOf(collection); as url) {
+              <img [src]="url" alt="" (error)="coverFailed(collection.id)" />
+            } @else {
+              <app-icon [name]="library().icon" />
+            }
+          </span>
+          <span class="title">{{ collection.name }}</span>
+        </button>
+        <div class="card-actions">
+          <button type="button" (click)="startEdit(collection)" [disabled]="busy()">Renombrar</button>
+          <button type="button" class="danger" (click)="askDelete(collection.id)" [disabled]="busy()">Eliminar</button>
+        </div>
+      </article>
+    }
+  </div>
+}

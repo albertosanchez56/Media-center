@@ -120,12 +120,7 @@ pub fn list_library(
 
 /// Cambia el favorito de una ficha. No toca `user_edited_fields`: la lectura
 /// de etiquetas solo rellena una ficha nueva y no vuelve a escribir esta columna.
-pub fn set_favorite(
-    db: &Database,
-    library: &str,
-    id: i64,
-    favorite: bool,
-) -> Result<bool, String> {
+pub fn set_favorite(db: &Database, library: &str, id: i64, favorite: bool) -> Result<bool, String> {
     if !matches!(library, "music" | "video" | "movie") {
         return Err("La biblioteca no es válida.".into());
     }
@@ -154,8 +149,9 @@ pub fn get_item(db: &Database, library: &str, id: i64) -> Result<LibraryDetail, 
         return Err("La biblioteca no es válida.".into());
     }
     let found = db
-        .with_connection(|connection| match connection.query_row(
-            "SELECT item.id, item.title, item.artist, item.album, item.genre, item.year,
+        .with_connection(|connection| {
+            match connection.query_row(
+                "SELECT item.id, item.title, item.artist, item.album, item.genre, item.year,
                     item.description, item.duration_ms, item.favorite, cover.relative_path,
                     cover.source, file.status, item.imported_snapshot,
                     EXISTS (
@@ -170,40 +166,41 @@ pub fn get_item(db: &Database, library: &str, id: i64) -> Result<LibraryDetail, 
              LEFT JOIN stored_files AS file
                ON file.id = link.stored_file_id
              WHERE item.id = ?1 AND item.library = ?2",
-            rusqlite::params![id, library],
-            |row| {
-                let source: Option<String> = row.get(10)?;
-                let status: Option<String> = row.get(11)?;
-                let snapshot: String = row.get(12)?;
-                let embedded: i64 = row.get(13)?;
-                Ok((
-                    LibraryDetail {
-                        id: row.get(0)?,
-                        title: row.get(1)?,
-                        artist: row.get(2)?,
-                        album: row.get(3)?,
-                        genre: row.get(4)?,
-                        year: row.get(5)?,
-                        description: row.get(6)?,
-                        duration_ms: row.get(7)?,
-                        favorite: row.get::<_, i64>(8)? != 0,
-                        cover: row.get(9)?,
-                        selected_cover_source: None,
-                        has_embedded_cover: embedded != 0,
-                        file_status: match status.as_deref() {
-                            Some("available") => FileRecordStatus::Available,
-                            Some("missing") => FileRecordStatus::Missing,
-                            _ => FileRecordStatus::Unknown,
+                rusqlite::params![id, library],
+                |row| {
+                    let source: Option<String> = row.get(10)?;
+                    let status: Option<String> = row.get(11)?;
+                    let snapshot: String = row.get(12)?;
+                    let embedded: i64 = row.get(13)?;
+                    Ok((
+                        LibraryDetail {
+                            id: row.get(0)?,
+                            title: row.get(1)?,
+                            artist: row.get(2)?,
+                            album: row.get(3)?,
+                            genre: row.get(4)?,
+                            year: row.get(5)?,
+                            description: row.get(6)?,
+                            duration_ms: row.get(7)?,
+                            favorite: row.get::<_, i64>(8)? != 0,
+                            cover: row.get(9)?,
+                            selected_cover_source: None,
+                            has_embedded_cover: embedded != 0,
+                            file_status: match status.as_deref() {
+                                Some("available") => FileRecordStatus::Available,
+                                Some("missing") => FileRecordStatus::Missing,
+                                _ => FileRecordStatus::Unknown,
+                            },
+                            imported: imported_from(&snapshot),
                         },
-                        imported: imported_from(&snapshot),
-                    },
-                    source,
-                ))
-            },
-        ) {
-            Ok(detail) => Ok(Some(detail)),
-            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-            Err(error) => Err(error),
+                        source,
+                    ))
+                },
+            ) {
+                Ok(detail) => Ok(Some(detail)),
+                Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+                Err(error) => Err(error),
+            }
         })
         .map_err(|error| error.to_string())?;
     let Some((mut detail, source)) = found else {
@@ -745,9 +742,12 @@ mod tests {
             id: first.items.last().unwrap().id,
         };
         let second = list_library(&db, "music", "Buscado", false, Some(cursor)).unwrap();
-        assert!(!second.items.iter().any(|card| {
-            first.items.iter().any(|shown| shown.id == card.id)
-        }));
+        assert!(
+            !second
+                .items
+                .iter()
+                .any(|card| { first.items.iter().any(|shown| shown.id == card.id) })
+        );
     }
 
     fn favorite_pages(db: &Database, library: &str, query: &str) -> Vec<LibraryCard> {
@@ -814,7 +814,12 @@ mod tests {
         assert_eq!(page.items[0].id, id);
         assert!(!set_favorite(&db, "music", id, false).unwrap());
         assert_eq!(edited_fields(&db, id), "{}");
-        assert!(list_library(&db, "music", "", true, None).unwrap().items.is_empty());
+        assert!(
+            list_library(&db, "music", "", true, None)
+                .unwrap()
+                .items
+                .is_empty()
+        );
         assert!(!list_library(&db, "music", "", false, None).unwrap().items[0].favorite);
     }
 
@@ -857,8 +862,10 @@ mod tests {
                     [WHEN],
                 )?;
                 let file_id = connection.last_insert_rowid();
-                let music_id = insert_card(connection, "music", "Cancion", "Artista", "Disco", None);
-                let video_id = insert_card(connection, "video", "Cancion", "Artista", "Disco", None);
+                let music_id =
+                    insert_card(connection, "music", "Cancion", "Artista", "Disco", None);
+                let video_id =
+                    insert_card(connection, "video", "Cancion", "Artista", "Disco", None);
                 for item_id in [music_id, video_id] {
                     connection.execute(
                         "INSERT INTO item_files (media_item_id, stored_file_id, role, created_at)
@@ -881,7 +888,12 @@ mod tests {
             })
             .unwrap();
         assert_eq!(files, 1);
-        assert!(list_library(&db, "video", "", true, None).unwrap().items.is_empty());
+        assert!(
+            list_library(&db, "video", "", true, None)
+                .unwrap()
+                .items
+                .is_empty()
+        );
         assert_eq!(
             list_library(&db, "music", "Artista", true, None)
                 .unwrap()
@@ -902,10 +914,8 @@ mod tests {
                     let title = format!("Tema {index:03}");
                     let album = if index < 100 { "Buscado" } else { "Otro" };
                     let id = insert_card(connection, "music", &title, "Nadie", album, Some(1000));
-                    connection.execute(
-                        "UPDATE media_items SET favorite = 1 WHERE id = ?1",
-                        [id],
-                    )?;
+                    connection
+                        .execute("UPDATE media_items SET favorite = 1 WHERE id = ?1", [id])?;
                     favorites.push((id, title));
                 }
                 for index in 0..12 {
@@ -925,7 +935,11 @@ mod tests {
 
         let searched = favorite_pages(&db, "music", "Buscado");
         assert_eq!(searched.len(), 100);
-        assert!(searched.iter().all(|card| card.favorite && card.album == "Buscado"));
+        assert!(
+            searched
+                .iter()
+                .all(|card| card.favorite && card.album == "Buscado")
+        );
         assert!(searched.len() > PAGE_SIZE);
 
         let before = favorite_pages(&db, "music", "");
@@ -987,7 +1001,14 @@ mod tests {
         let id = db
             .with_connection(|connection| {
                 let file = insert_stored(connection, "Z:\\no-existe\\f44.mp4", "available");
-                let item = insert_card(connection, "music", "Cancion", "Artista", "Disco", Some(1000));
+                let item = insert_card(
+                    connection,
+                    "music",
+                    "Cancion",
+                    "Artista",
+                    "Disco",
+                    Some(1000),
+                );
                 connection
                     .execute(
                         "UPDATE media_items
@@ -1060,7 +1081,14 @@ mod tests {
         let (music, video) = db
             .with_connection(|connection| {
                 let file = insert_stored(connection, "f35-concierto.mp4", "missing");
-                let music = insert_card(connection, "music", "Cancion", "Artista", "Disco", Some(1000));
+                let music = insert_card(
+                    connection,
+                    "music",
+                    "Cancion",
+                    "Artista",
+                    "Disco",
+                    Some(1000),
+                );
                 let video = insert_card(connection, "video", "Concierto", "", "", None);
                 connection
                     .execute(

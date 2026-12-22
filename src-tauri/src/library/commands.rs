@@ -6,9 +6,9 @@ use tauri::{AppHandle, Manager};
 use crate::db::Database;
 
 use super::{
-    CoverUpdateResult, ItemUpdateRequest, ItemUpdateResult, LibraryCursor, LibraryDetail, LibraryPage,
-    RestoreCoverRequest, SetCoverRequest, get_item, list_library, restore_cover, set_cover, set_favorite,
-    update_item,
+    CoverUpdateResult, ItemUpdateRequest, ItemUpdateResult, LibraryCursor, LibraryDetail,
+    LibraryPage, RestoreCoverRequest, SetCoverRequest, get_item, list_library, restore_cover,
+    set_cover, set_favorite, update_item,
 };
 
 #[derive(Debug, Deserialize)]
@@ -67,7 +67,10 @@ pub fn library_get_item(app: AppHandle, request: DetailRequest) -> Result<Librar
 }
 
 #[tauri::command]
-pub fn library_set_cover(app: AppHandle, request: SetCoverRequest) -> Result<CoverUpdateResult, String> {
+pub fn library_set_cover(
+    app: AppHandle,
+    request: SetCoverRequest,
+) -> Result<CoverUpdateResult, String> {
     let database = app.state::<Database>();
     set_cover(database.inner(), &image_dir(&app)?, &request)
 }

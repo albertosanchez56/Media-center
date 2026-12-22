@@ -23,13 +23,25 @@ import { Library, LibraryId } from '../../navigation/navigation';
 import { NavigationService } from '../../navigation/navigation.service';
 import { PlaylistCatalog } from '../../playlists/playlist-catalog';
 import { PlaylistItemsCatalog } from '../../playlists/playlist-items-catalog';
+import { CollectionCatalog } from '../../collections/collection-catalog';
+import { CollectionItemsCatalog } from '../../collections/collection-items-catalog';
+import { CollectionCard } from '../../collections/collection-transport';
 import { describeError } from '../../shared/describe-error';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import { IconComponent } from '../../shared/icon/icon.component';
+import { LibraryCollectionsComponent } from '../library-collections/library-collections.component';
+import { CollectionViewComponent } from '../collection-view/collection-view.component';
 
 @Component({
   selector: 'app-library-view',
-  imports: [IconComponent, EmptyStateComponent, ImportPanelComponent, ItemDetailComponent],
+  imports: [
+    IconComponent,
+    EmptyStateComponent,
+    ImportPanelComponent,
+    ItemDetailComponent,
+    LibraryCollectionsComponent,
+    CollectionViewComponent,
+  ],
   templateUrl: './library-view.component.html',
   styleUrl: './library-view.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,11 +62,15 @@ export class LibraryViewComponent {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private detailToken = 0;
   private scrollOffset = 0;
+  private libraryScroll = 0;
   private openedFromId: number | null = null;
+  private pendingPane: 'library' | 'collections' | null = null;
 
   protected readonly catalog = inject(LibraryCatalog);
   private readonly playlists = inject(PlaylistCatalog);
   private readonly playlistItems = inject(PlaylistItemsCatalog);
+  private readonly collections = inject(CollectionCatalog);
+  private readonly collectionItems = inject(CollectionItemsCatalog);
   protected readonly view = signal<'grid' | 'list'>('grid');
   protected readonly query = signal('');
   protected readonly favoritesOnly = signal(false);
@@ -65,10 +81,14 @@ export class LibraryViewComponent {
   protected readonly detailItem = signal<LibraryDetail | null>(null);
   protected readonly detailError = signal<string | null>(null);
   protected readonly selecting = signal(false);
+  protected readonly selectKind = signal<'playlist' | 'collection'>('playlist');
   protected readonly selectedIds = signal<number[]>([]);
   protected readonly destinationId = signal<number | null>(null);
   protected readonly addError = signal<string | null>(null);
   protected readonly adding = this.playlistItems.busy;
+  protected readonly addingToCollection = this.collectionItems.busy;
+  protected readonly pane = signal<'library' | 'collections'>('library');
+  protected readonly openCollectionId = signal<number | null>(null);
 
   readonly library = input.required<Library>();
 
@@ -85,6 +105,9 @@ export class LibraryViewComponent {
         untracked(() => {
           this.cancelSelect();
           this.dismissDetail(false);
+          this.pane.set('library');
+          this.openCollectionId.set(null);
+          this.libraryScroll = 0;
           this.failedCovers.set(new Set());
           this.sentinelVisible = false;
           this.query.set('');
@@ -121,11 +144,12 @@ export class LibraryViewComponent {
       if (!this.selecting()) {
         return;
       }
-      const playlists = this.libraryPlaylists();
+      const destinations =
+        this.selectKind() === 'collection' ? this.libraryCollections() : this.libraryPlaylists();
       untracked(() => {
         const current = this.destinationId();
-        if (current === null || !playlists.some((playlist) => playlist.id === current)) {
-          this.destinationId.set(playlists[0]?.id ?? null);
+        if (current === null || !destinations.some((entry) => entry.id === current)) {
+          this.destinationId.set(destinations[0]?.id ?? null);
         }
       });
     });
@@ -165,11 +189,79 @@ export class LibraryViewComponent {
     return this.playlists.playlists().filter((playlist) => playlist.library === this.library().id);
   }
 
+  protected libraryCollections() {
+    return this.collections.collections().filter((collection) => collection.library === this.library().id);
+  }
+
+  protected showPane(pane: 'library' | 'collections'): void {
+    if (this.detailOpen() && this.detailView()?.blockPane()) {
+      this.pendingPane = pane;
+      return;
+    }
+    this.pendingPane = null;
+    this.cancelSelect();
+    if (this.pane() === 'library') {
+      this.libraryScroll = this.detailOpen()
+        ? this.scrollOffset
+        : (this.scrollParent()?.scrollTop ?? 0);
+    }
+    if (this.detailOpen()) {
+      this.closeDetail();
+    }
+    this.openCollectionId.set(null);
+    this.pane.set(pane);
+    if (pane === 'collections') {
+      this.collections.show(this.library().id);
+      return;
+    }
+    const offset = this.libraryScroll;
+    afterNextRender(
+      () => {
+        const scroller = this.scrollParent();
+        if (scroller !== null) {
+          scroller.scrollTop = offset;
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected openCollection(id: number): void {
+    this.openCollectionId.set(id);
+  }
+
+  protected closeCollection(): void {
+    this.openCollectionId.set(null);
+    this.collections.show(this.library().id);
+  }
+
+  protected openCollectionCard(card: CollectionCard): void {
+    this.openDetail({
+      id: card.id,
+      title: card.title,
+      artist: card.artist,
+      album: card.album,
+      durationMs: card.durationMs,
+      favorite: card.favorite,
+      cover: card.cover,
+    });
+  }
+
   protected startSelect(): void {
     this.playlists.load();
+    this.selectKind.set('playlist');
     this.selecting.set(true);
     this.selectedIds.set([]);
     this.destinationId.set(this.libraryPlaylists()[0]?.id ?? null);
+    this.addError.set(null);
+  }
+
+  protected startSelectCollection(): void {
+    this.collections.show(this.library().id);
+    this.selectKind.set('collection');
+    this.selecting.set(true);
+    this.selectedIds.set([]);
+    this.destinationId.set(this.libraryCollections()[0]?.id ?? null);
     this.addError.set(null);
   }
 
@@ -201,17 +293,31 @@ export class LibraryViewComponent {
   }
 
   protected async confirmAdd(): Promise<void> {
-    const playlistId = this.destinationId();
+    const destinationId = this.destinationId();
     const ids = this.selectedIds();
-    if (playlistId === null || ids.length === 0 || this.adding()) {
+    if (destinationId === null || ids.length === 0 || this.adding() || this.addingToCollection()) {
       return;
     }
-    const playlist = this.libraryPlaylists().find((entry) => entry.id === playlistId);
+    if (this.selectKind() === 'collection') {
+      const collection = this.libraryCollections().find((entry) => entry.id === destinationId);
+      if (collection === undefined) {
+        this.addError.set('Elige una colección de esta biblioteca.');
+        return;
+      }
+      const saved = await this.collectionItems.add(destinationId, ids);
+      if (saved) {
+        this.cancelSelect();
+      } else {
+        this.addError.set(this.collectionItems.error() ?? 'No se ha podido guardar la colección.');
+      }
+      return;
+    }
+    const playlist = this.libraryPlaylists().find((entry) => entry.id === destinationId);
     if (playlist === undefined) {
       this.addError.set('Elige una playlist de esta biblioteca.');
       return;
     }
-    const saved = await this.playlistItems.add(playlistId, ids);
+    const saved = await this.playlistItems.add(destinationId, ids);
     if (saved) {
       this.cancelSelect();
     } else {
@@ -229,7 +335,16 @@ export class LibraryViewComponent {
   }
 
   protected closeDetail(): void {
+    this.pendingPane = null;
     this.dismissDetail(true);
+  }
+
+  protected continuePendingPane(): void {
+    const pane = this.pendingPane;
+    this.pendingPane = null;
+    if (pane !== null) {
+      this.showPane(pane);
+    }
   }
 
   protected retryDetail(): void {
