@@ -1,0 +1,54 @@
+@if (playlist(); as current) {
+  <header class="view-header">
+    <span class="view-icon"><app-icon name="playlist" /></span>
+    <div class="view-titles">
+      <p class="eyebrow">Playlist · {{ libraryLabel() }}</p>
+      <h1 [title]="current.name">{{ current.name }}</h1>
+    </div>
+  </header>
+
+  @if (current.library === null) {
+    <p class="notice">Esta playlist no tiene una biblioteca de esta versión. No se modifica.</p>
+  } @else {
+    <p class="notice">Todavía no se pueden añadir fichas a esta playlist.</p>
+    <div class="actions">
+      <button type="button" (click)="startRename()" [disabled]="busy()">Renombrar</button>
+      <button type="button" class="danger" (click)="askDelete()" [disabled]="busy()">Eliminar</button>
+    </div>
+  }
+
+  @if (renaming()) {
+    <form class="rename" (submit)="$event.preventDefault(); saveRename()">
+      <label>
+        Nombre
+        <input
+          type="text"
+          [value]="draft()"
+          (input)="onDraft($event)"
+          [disabled]="busy()"
+        />
+      </label>
+      <button type="submit" [disabled]="busy()">Guardar nombre</button>
+      <button type="button" (click)="cancelRename()" [disabled]="busy()">Cancelar</button>
+    </form>
+  }
+
+  @if (confirming()) {
+    <div class="confirm" role="alertdialog" aria-labelledby="delete-playlist-title">
+      <p id="delete-playlist-title">
+        ¿Eliminar la playlist «{{ current.name }}» de {{ libraryLabel() }}? Las fichas y los archivos no se borran.
+      </p>
+      <button type="button" class="danger" (click)="confirmDelete()" [disabled]="busy()">Eliminar playlist</button>
+      <button type="button" (click)="cancelDelete()" [disabled]="busy()">Cancelar</button>
+    </div>
+  }
+
+  @if (formError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+  @if (catalogError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+} @else {
+  <p class="notice">La playlist no existe.</p>
+}

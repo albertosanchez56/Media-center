@@ -5,6 +5,7 @@ mod db;
 mod engine;
 mod import;
 mod library;
+mod playlists;
 mod storage;
 mod tags;
 
@@ -38,6 +39,10 @@ pub fn run() {
             library::commands::library_update_item,
             library::commands::library_set_cover,
             library::commands::library_restore_cover,
+            playlists::commands::playlist_list,
+            playlists::commands::playlist_create,
+            playlists::commands::playlist_rename,
+            playlists::commands::playlist_delete,
             engine::commands::engine_open,
             engine::commands::engine_stop,
             engine::commands::engine_set_pause,
@@ -68,6 +73,10 @@ pub fn run() {
         library::commands::library_update_item,
         library::commands::library_set_cover,
         library::commands::library_restore_cover,
+        playlists::commands::playlist_list,
+        playlists::commands::playlist_create,
+        playlists::commands::playlist_rename,
+        playlists::commands::playlist_delete,
     ]);
 
     let app = builder

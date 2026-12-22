@@ -2,7 +2,12 @@ import { IconName } from '../shared/icon/icon.component';
 
 export type LibraryId = 'music' | 'video' | 'movie';
 
-export type Section = LibraryId | 'diagnostics';
+export interface PlaylistSection {
+  kind: 'playlist';
+  id: number;
+}
+
+export type Section = LibraryId | 'diagnostics' | PlaylistSection;
 
 export interface Library {
   id: LibraryId;
@@ -35,3 +40,18 @@ export const LIBRARIES: readonly Library[] = [
     emptyText: 'Importa películas para verlas aquí.',
   },
 ];
+
+export function playlistSection(id: number): PlaylistSection {
+  return { kind: 'playlist', id };
+}
+
+export function sameSection(left: Section, right: Section): boolean {
+  if (typeof left === 'object' || typeof right === 'object') {
+    return typeof left === 'object' && typeof right === 'object' && left.id === right.id;
+  }
+  return left === right;
+}
+
+export function libraryName(id: LibraryId): string {
+  return LIBRARIES.find((library) => library.id === id)?.name ?? id;
+}

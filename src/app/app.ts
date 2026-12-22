@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DiagnosticsViewComponent } from './diagnostics/diagnostics-view/diagnostics-view.component';
 import { LibraryViewComponent } from './layout/library-view/library-view.component';
+import { PlaylistViewComponent } from './layout/playlist-view/playlist-view.component';
 import { NowPlayingPanelComponent } from './layout/now-playing-panel/now-playing-panel.component';
 import { PlayerBarComponent } from './layout/player-bar/player-bar.component';
 import { SidebarComponent } from './layout/sidebar/sidebar.component';
@@ -11,6 +12,7 @@ import { NavigationService } from './navigation/navigation.service';
   imports: [
     SidebarComponent,
     LibraryViewComponent,
+    PlaylistViewComponent,
     NowPlayingPanelComponent,
     PlayerBarComponent,
     DiagnosticsViewComponent,
@@ -24,4 +26,5 @@ export class App {
 
   protected readonly section = this.navigation.section;
   protected readonly currentLibrary = this.navigation.currentLibrary;
+  protected readonly currentPlaylistId = this.navigation.currentPlaylistId;
 }

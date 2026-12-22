@@ -1,7 +1,7 @@
 # Media Center — Arquitectura
 
 Estado del documento: propuesta de estructura, con la segunda revisión aplicada. La sección «Interfaz Angular implementada» describe el código que existe tras F1.3, «Motor experimental de F1.4 y F1.5» el estudio de libmpv, y «Organización del motor del producto» lo que se construirá en F7.1.  
-Última actualización: 2026-11-30.
+Última actualización: 2026-12-22.
 
 Este documento reparte responsabilidades entre la interfaz, la lógica y los datos. El procedimiento de copia y movimiento y la extracción de portadas están confirmados en [DECISIONS.md](DECISIONS.md). La integración de libmpv está elegida (DC-17). El esquema inicial de SQLite está aprobado (DC-18) en [DATABASE.md](DATABASE.md) y la migración 1 lo crea al arrancar. Las rutas están decididas (DC-22). La lectura de etiquetas usa lofty 0.25.5 y no escribe el archivo (DP-10). La escritura opcional sigue abierta en DP-11. Angular no ejecuta SQL.
 
@@ -99,7 +99,7 @@ Cada componente tiene su archivo `.spec.ts` con pruebas de Vitest.
 `App` no tiene lógica de negocio. Sus responsabilidades son:
 
 - Colocar las cuatro zonas en una rejilla CSS: menú lateral, zona central, panel derecho y barra inferior.
-- Leer de `NavigationService` la sección activa y elegir qué se muestra en la zona central: `LibraryViewComponent` con la biblioteca activa o, en la sección de diagnóstico, `DiagnosticsViewComponent`.
+- Leer de `NavigationService` la sección activa y elegir qué se muestra en la zona central: `LibraryViewComponent` con la biblioteca activa, `PlaylistViewComponent` con la playlist abierta o, en la sección de diagnóstico, `DiagnosticsViewComponent`.
 - Dar a cada zona su elemento semántico: `main` para la zona central, `aside` con `aria-label="Ahora suena"` para el panel y `section` con `aria-label="Controles de reproducción"` para la barra inferior. El menú aporta su propio `nav`.
 
 Cada zona tiene `min-width: 0` y su propio desplazamiento, para que el contenido de una no desborde a las demás.
@@ -109,7 +109,7 @@ Cada zona tiene `min-width: 0` y su propio desplazamiento, para que el contenido
 `navigation.ts` define:
 
 - `LibraryId`: `music`, `video` y `movie`.
-- `Section`: una biblioteca o `diagnostics`.
+- `Section`: una biblioteca, `diagnostics` o una playlist abierta, identificada por su `id`.
 - `LIBRARIES`: nombre, icono y textos del estado vacío de Música, Vídeos y Películas.
 
 `NavigationService` (`providedIn: 'root'`) guarda la sección activa en un signal privado que empieza en Música. Expone:
@@ -117,8 +117,10 @@ Cada zona tiene `min-width: 0` y su propio desplazamiento, para que el contenido
 | Miembro | Uso |
 | --- | --- |
 | `section` | Signal de solo lectura con la sección activa |
-| `currentLibrary` | Signal calculado con la biblioteca activa, o `null` si la sección es el diagnóstico |
-| `select(section)` | Cambia la sección |
+| `currentLibrary` | Signal calculado con la biblioteca activa, o `null` si la sección es el diagnóstico o una playlist |
+| `currentPlaylistId` | Identificador de la playlist abierta, o `null` |
+| `select(section)` | Cambia la sección. Recuerda la última biblioteca |
+| `returnToLibrary()` | Vuelve a esa biblioteca. Se usa al borrar la playlist abierta |
 
 Es una navegación provisional: no hay rutas ni URL, y la sección no se conserva al reiniciar la aplicación. Cambiar de sección solo sustituye el contenido de la zona central. Si más adelante se adopta un router, podrá sustituir a este servicio sin tocar las zonas.
 
@@ -126,12 +128,13 @@ Es una navegación provisional: no hay rutas ni URL, y la sección no se conserv
 
 | Componente | Implementado | Previsto, no implementado |
 | --- | --- | --- |
-| `SidebarComponent` | Logotipo y nombre. `nav` «Bibliotecas» con un botón por biblioteca, marcado con `aria-current="page"` cuando está activo. Sección de playlists con un estado vacío. Entrada «Diagnóstico» al pie, solo en desarrollo | Lista de playlists y su creación |
+| `SidebarComponent` | Logotipo y nombre. `nav` «Bibliotecas» con un botón por biblioteca, marcado con `aria-current="page"` cuando está activo. Sección PLAYLISTS: alta, grupos desplegables de Música, Vídeos y Películas, y apertura por identificador. Cada grupo lista solo las playlists de esa biblioteca, en el mismo orden del catálogo. Los grupos empiezan expandidos y su estado dura la sesión. Siguen visibles al cambiar de sección. Una playlist sin biblioteca aparece en «Sin biblioteca» solo si existe esa fila. El nombre completo queda en el nombre accesible y en `title`. Por debajo de 900 px un panel muestra los grupos y los nombres. Entrada «Diagnóstico» al pie, solo en desarrollo | Añadir fichas a una playlist |
 | `LibraryViewComponent` | Recibe la biblioteca con `input.required`. Muestra el encabezado (icono, «Biblioteca» y nombre en `h1`) y un contenedor con el estado vacío de esa biblioteca | Vistas de lista y de cuadrícula con fichas reales, dentro del mismo contenedor |
+| `PlaylistViewComponent` | Nombre, biblioteca, aviso de que todavía no se pueden añadir fichas, renombrar y eliminar. El borrado pide confirmación con el nombre y la biblioteca | Apariciones, orden y reproducción |
 | `NowPlayingPanelComponent` | Título «Ahora suena» y un hueco cuadrado con el estado «Sin reproducción» | Portada, vídeo original o vídeo asociado del elemento en reproducción |
 | `PlayerBarComponent` | «Nada en reproducción», botones anterior, reproducir y siguiente, barra de posición y volumen. Todos deshabilitados, con nombre accesible y un `title` que avisa de que el reproductor llegará más adelante | Conexión con el controlador único de reproducción en Rust |
 
-Ningún componente de layout llama a Rust ni guarda datos.
+Los componentes de layout no ejecutan SQL. El menú y la vista de playlist piden las playlists a `PlaylistCatalog`, que usa `PlaylistTransport`.
 
 ### Componentes reutilizables
 
@@ -238,7 +241,7 @@ Angular:
 | --- | --- | --- | --- | --- |
 | 1200 px o más | 240 px, con textos | Ocupa el resto | 320 px | Completa |
 | De 900 a 1199 px | 220 px, con textos | Ocupa el resto | 260 px | Completa |
-| Menos de 900 px | Barra de iconos de 72 px. Las playlists muestran solo su icono | Ocupa el resto | Oculto, sin ocupar espacio | Sin volumen ni texto secundario |
+| Menos de 900 px | Barra de iconos de 72 px. Las playlists se abren desde un panel con los grupos y sus nombres | Ocupa el resto | Oculto, sin ocupar espacio | Sin volumen ni texto secundario |
 
 En la barra de iconos los textos siguen en el DOM, ocultos solo visualmente, y cada botón tiene `title`. Así conservan el nombre accesible y se pueden recorrer con Tab.
 
@@ -246,12 +249,12 @@ En la barra de iconos los textos siguen en el DOM, ocultos solo visualmente, y c
 
 ### Límites actuales de F1.3
 
-- Desde F4.1, Música, Vídeos y Películas muestran sus fichas en cuadrícula o en lista. Las playlists siguen en su estado vacío.
+- Desde F4.1, Música, Vídeos y Películas muestran sus fichas en cuadrícula o en lista. Desde F6.1, el menú lista las playlists agrupadas por biblioteca, permite crearlas, renombrarlas y borrarlas, y la zona central muestra la playlist abierta sin apariciones.
 - La barra inferior y el panel derecho no reproducen nada. Sus controles están deshabilitados.
 - Por debajo de 900 px el panel derecho no tiene alternativa. Conserva su área propia en la rejilla y su componente independiente para mostrarse más adelante como panel desplegable o vista alternativa, pero eso no está implementado.
 - Desde F4.2, la biblioteca activa tiene un cuadro de búsqueda por título, artista y álbum. La espera es de 300 ms. Al cambiar el texto se retiran las fichas visibles hasta que llega la página nueva. Por debajo de 900 px el cuadro pasa a su propia fila. Desde F4.3, cada ficha tiene un botón de favorito en lista y en cuadrícula, y la cabecera tiene el filtro «Favoritos». Ese filtro se apaga al cambiar de biblioteca y no se recuerda al cerrar. El valor de cada ficha sí se guarda. Con el filtro activo, confirmar un cambio vuelve a pedir la primera página y conserva la búsqueda. Por debajo de 900 px el filtro queda en la fila de los demás controles. Desde F4.4, la ficha se abre encima del listado sin perder la biblioteca, la búsqueda, el filtro, la vista, las páginas cargadas ni el desplazamiento. El detalle muestra los datos guardados, la imagen seleccionada y el estado ya registrado del archivo principal. No comprueba el disco. Por debajo de 900 px la portada y los datos se apilan. Desde F5.1, esa ficha edita título, artista, álbum, género y año. El detalle y el formulario están en su propio componente. Con cambios sin guardar, cambiar de sección pide confirmación. Desde F5.2, en modo lectura se elige una imagen JPEG, PNG, GIF o BMP o se restaura la incrustada. Mientras se editan los textos, esas acciones no están. El listado cambia la imagen de esa ficha sin volver a pedir la página. No hay descargas ni ajustes en la interfaz. Desde F3.2, Música, Vídeos y Películas tienen un acceso Importar: elige archivos o una carpeta, la biblioteca de destino, y puede copiar o mover. Desde F4.1, al guardar una ficha la biblioteca visible se actualiza sin reiniciar; si hay una búsqueda activa, la recarga conserva ese texto. Las subcarpetas no se recorren; importarlas está pendiente de decidir.
 - No hay router: la navegación es el signal de `NavigationService`.
-- Las llamadas a Rust de la interfaz son el puente de diagnóstico, el motor experimental de desarrollo, el estado de la carpeta, la importación, desde F4.1 `library_list`, desde F4.3 `library_set_favorite`, desde F4.4 `library_get_item`, desde F5.1 `library_update_item` y, desde F5.2, `library_set_cover` y `library_restore_cover`.
+- Las llamadas a Rust de la interfaz son el puente de diagnóstico, el motor experimental de desarrollo, el estado de la carpeta, la importación, desde F4.1 `library_list`, desde F4.3 `library_set_favorite`, desde F4.4 `library_get_item`, desde F5.1 `library_update_item`, desde F5.2 `library_set_cover` y `library_restore_cover`, y desde F6.1 `playlist_list`, `playlist_create`, `playlist_rename` y `playlist_delete`.
 - Las portadas no salen del disco de la persona ni del protocolo general de archivos. Un esquema propio `cover` responde solo a `GET` de una imagen registrada en `media_images` cuya ruta, después de decodificarla, está dentro de la carpeta de imágenes del identificador y no es un enlace ni un punto de unión. La política de contenido permite `http://cover.localhost` y `https://cover.localhost` en `img-src`, en el encabezado de producción y en la etiqueta meta que usa el servidor de desarrollo. No se añade `asset:` ni un alcance de disco.
 
 ## Comunicación entre interfaz y Rust

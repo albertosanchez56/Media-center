@@ -24,17 +24,141 @@
 </nav>
 
 <section class="playlists" aria-labelledby="playlists-heading">
-  <h2 id="playlists-heading" class="section-heading" title="Playlists: todavía no hay ninguna">
+  <h2 id="playlists-heading" class="section-heading" title="Playlists">
     <app-icon name="playlist" />
     <span class="label">Playlists</span>
   </h2>
-  <div class="playlists-body">
-    <app-empty-state
-      icon="playlist"
-      heading="Todavía no hay playlists"
-      text="Podrás crearlas cuando la biblioteca tenga contenido."
-      [compact]="true"
-    />
+
+  @if (narrow()) {
+    <button
+      type="button"
+      class="nav-item flyout-toggle"
+      [attr.aria-expanded]="flyout()"
+      aria-controls="playlist-flyout"
+      title="Playlists"
+      (click)="toggleFlyout()"
+    >
+      <app-icon name="playlist" />
+      <span class="label">Playlists</span>
+    </button>
+  }
+
+  <div
+    id="playlist-flyout"
+    class="playlists-body"
+    [class.flyout-open]="flyout()"
+    [class.as-flyout]="narrow()"
+  >
+    <button type="button" class="create-playlist" (click)="startCreate()" [disabled]="busy()">
+      Nueva playlist
+    </button>
+
+    @if (creating()) {
+      <form class="create-form" (submit)="$event.preventDefault(); saveCreate()">
+        <label>
+          Nombre
+          <input type="text" [value]="draft()" (input)="onDraft($event)" [disabled]="busy()" />
+        </label>
+        <label>
+          Biblioteca
+          <select (change)="onLibrary($event)" [disabled]="busy()">
+            @for (library of libraries; track library.id) {
+              <option [value]="library.id" [selected]="library.id === draftLibrary()">{{ library.name }}</option>
+            }
+          </select>
+        </label>
+        <button type="submit" [disabled]="busy()">Crear</button>
+        <button type="button" (click)="cancelCreate()" [disabled]="busy()">Cancelar</button>
+      </form>
+    }
+
+    @if (formError(); as message) {
+      <p class="playlist-error" role="alert">{{ message }}</p>
+    }
+    @if (catalogError(); as message) {
+      <p class="playlist-error" role="alert">{{ message }}</p>
+    }
+
+    @if (playlists().length === 0) {
+      <app-empty-state
+        icon="playlist"
+        heading="Todavía no hay playlists"
+        text="Crea una playlist de una biblioteca."
+        [compact]="true"
+      />
+    }
+
+    @for (library of libraries; track library.id) {
+      <section class="playlist-group" [attr.data-library]="library.id">
+        <button
+          type="button"
+          class="group-toggle"
+          [attr.aria-expanded]="isExpanded(library.id)"
+          [attr.aria-controls]="'playlist-group-' + library.id"
+          [title]="library.name"
+          (click)="toggleGroup(library.id)"
+        >
+          <app-icon [name]="library.icon" />
+          <span class="label">{{ library.name }}</span>
+        </button>
+        @if (isExpanded(library.id)) {
+          <ul [id]="'playlist-group-' + library.id" class="playlist-list">
+            @for (playlist of playlistsIn(library.id); track playlist.id) {
+              <li>
+                <button
+                  type="button"
+                  class="nav-item"
+                  [class.active]="isPlaylist(playlist.id)"
+                  [attr.aria-current]="isPlaylist(playlist.id) ? 'page' : null"
+                  [attr.aria-label]="playlistLabel(playlist)"
+                  [title]="playlistLabel(playlist)"
+                  (click)="openPlaylist(playlist.id)"
+                >
+                  <app-icon name="playlist" />
+                  <span class="label">{{ playlist.name }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
+    @if (unassignedPlaylists().length > 0) {
+      <section class="playlist-group" data-library="none">
+        <button
+          type="button"
+          class="group-toggle"
+          [attr.aria-expanded]="isExpanded('none')"
+          aria-controls="playlist-group-none"
+          title="Sin biblioteca"
+          (click)="toggleGroup('none')"
+        >
+          <app-icon name="playlist" />
+          <span class="label">Sin biblioteca</span>
+        </button>
+        @if (isExpanded('none')) {
+          <ul id="playlist-group-none" class="playlist-list">
+            @for (playlist of unassignedPlaylists(); track playlist.id) {
+              <li>
+                <button
+                  type="button"
+                  class="nav-item"
+                  [class.active]="isPlaylist(playlist.id)"
+                  [attr.aria-current]="isPlaylist(playlist.id) ? 'page' : null"
+                  [attr.aria-label]="playlistLabel(playlist)"
+                  [title]="playlistLabel(playlist)"
+                  (click)="openPlaylist(playlist.id)"
+                >
+                  <app-icon name="playlist" />
+                  <span class="label">{{ playlist.name }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
   </div>
 </section>
 

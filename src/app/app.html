@@ -6,6 +6,8 @@
       <app-diagnostics-view />
     } @else if (currentLibrary(); as library) {
       <app-library-view [library]="library" />
+    } @else if (currentPlaylistId(); as playlistId) {
+      <app-playlist-view [playlistId]="playlistId" />
     }
   </main>
 

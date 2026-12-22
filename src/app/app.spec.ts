@@ -4,6 +4,7 @@ import { BridgeService } from './bridge/bridge.service';
 import { FileDialog } from './import/file-dialog';
 import { ImportTransport } from './import/import-transport';
 import { LibraryTransport } from './library/library-transport';
+import { PlaylistTransport } from './playlists/playlist-transport';
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
@@ -19,6 +20,11 @@ describe('App', () => {
         disconnect(): void {}
       },
     );
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener(): void {},
+      removeEventListener(): void {},
+    }));
     const bridgeStub: Pick<BridgeService, 'check'> = {
       check: () => new Promise(() => undefined),
     };
@@ -49,6 +55,15 @@ describe('App', () => {
           provide: LibraryTransport,
           useValue: {
             list: () => Promise.resolve({ items: [], hasMore: false }),
+          },
+        },
+        {
+          provide: PlaylistTransport,
+          useValue: {
+            list: () => Promise.resolve([]),
+            create: () => Promise.reject('no'),
+            rename: () => Promise.reject('no'),
+            remove: () => Promise.resolve(),
           },
         },
       ],

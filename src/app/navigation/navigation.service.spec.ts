@@ -24,6 +24,15 @@ describe('NavigationService', () => {
     expect(service.currentLibrary()).toBeNull();
   });
 
+  it('should open a playlist and remember the library', () => {
+    service.select('video');
+    service.select({ kind: 'playlist', id: 4 });
+    expect(service.currentLibrary()).toBeNull();
+    expect(service.currentPlaylistId()).toBe(4);
+    service.returnToLibrary();
+    expect(service.section()).toBe('video');
+  });
+
   it('should stay on the current section when a leave guard blocks the change', () => {
     service.setLeaveGuard(() => true);
     service.select('movie');

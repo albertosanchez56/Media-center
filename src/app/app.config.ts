@@ -5,6 +5,8 @@ import { TauriFileDialog } from './import/tauri-file-dialog';
 import { TauriImportTransport } from './import/tauri-import-transport';
 import { LibraryTransport } from './library/library-transport';
 import { TauriLibraryTransport } from './library/tauri-library-transport';
+import { PlaylistTransport } from './playlists/playlist-transport';
+import { TauriPlaylistTransport } from './playlists/tauri-playlist-transport';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -12,5 +14,6 @@ export const appConfig: ApplicationConfig = {
     { provide: FileDialog, useExisting: TauriFileDialog },
     { provide: ImportTransport, useExisting: TauriImportTransport },
     { provide: LibraryTransport, useExisting: TauriLibraryTransport },
+    { provide: PlaylistTransport, useExisting: TauriPlaylistTransport },
   ],
 };

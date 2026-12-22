@@ -1,7 +1,7 @@
 # Media Center — Esquema inicial de datos
 
 Estado del documento: esquema inicial aprobado el 2026-11-09 (DC-18).  
-Última actualización: 2026-11-30.
+Última actualización: 2026-12-22.
 
 Este documento es el esquema de la primera migración. Las rutas están decididas en DC-22. La migración 1 está en `src-tauri/migrations/0001_initial.sql` y crea estas tablas al arrancar. No se modifica una migración ya aplicada. Categorías y colecciones llegan después, en tablas nuevas (DC-16).
 
@@ -210,6 +210,8 @@ Borrado del archivo de imagen:
 | updated_at | Último cambio |
 
 En la primera versión la aplicación rechaza crear una playlist con `library` nula. Con biblioteca, rechaza apariciones de fichas de otra biblioteca. No hay un `CHECK` que cruce tablas: es una regla de la aplicación. Una playlist mixta futura usará `NULL` y no necesita migración.
+
+Desde F6.1, `playlist_create` exige `music`, `video` o `movie` y deja `description` y `source_url` nulos. El nombre se recorta en los extremos, no puede quedar vacío, es una sola línea y admite hasta 1024 caracteres Unicode. No hay unicidad de nombre. `playlist_list` ordena por `name COLLATE NOCASE` y, a igual nombre, por `id`. Una fila con biblioteca nula o desconocida se devuelve y no se reescribe. `playlist_rename` y `playlist_delete` usan el identificador y no modifican una playlist cuya biblioteca no sea una de esas tres. Borrar la playlist borra sus apariciones por `ON DELETE CASCADE`. Las fichas y los archivos siguen. F6.1 no inserta en `playlist_items`. La migración 1 no cambia.
 
 ### playlist_items
 

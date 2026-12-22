@@ -743,7 +743,7 @@ describe('LibraryViewComponent', () => {
     artist.value = 'Nadie';
     artist.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    navigation.select('video');
+    navigation.select({ kind: 'playlist', id: 9 });
     fixture.detectChanges();
     expect(navigation.section()).toBe('music');
     expect(element.textContent).toContain('Hay cambios sin guardar.');
@@ -754,18 +754,14 @@ describe('LibraryViewComponent', () => {
     fixture.detectChanges();
     expect(artist.value).toBe('Nadie');
 
-    navigation.select('video');
+    navigation.select({ kind: 'playlist', id: 9 });
     fixture.detectChanges();
     [...element.querySelectorAll('button')]
       .find((button) => button.textContent?.replace(/\s+/g, ' ').trim() === 'Descartar cambios y continuar')!
       .click();
     fixture.detectChanges();
-    expect(navigation.section()).toBe('video');
+    expect(navigation.section()).toEqual({ kind: 'playlist', id: 9 });
     expect(library.updateCalls).toEqual([]);
-    fixture.componentRef.setInput('library', LIBRARIES[1]);
-    await fixture.whenStable();
-    expect(element.querySelector('.detail')).toBeNull();
-    expect(element.querySelector('h1')?.textContent).toContain('Vídeos');
   });
 
   it('updates the grid and the list when the cover changes without another query', async () => {

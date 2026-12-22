@@ -104,6 +104,81 @@ ul {
   overflow-y: auto;
 }
 
+.create-playlist,
+.create-form button {
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.create-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.create-form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.create-form input,
+.create-form select {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.playlist-error {
+  margin: 0 0 var(--space-2);
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
+
+.playlist-group {
+  margin-top: var(--space-2);
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  text-align: left;
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+
+  &:hover {
+    background-color: var(--color-surface-hover);
+    color: var(--color-text);
+  }
+}
+
+.playlist-list {
+  padding-left: var(--space-2);
+}
+
+.playlist-list .label {
+  display: block;
+}
+
 .footer {
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border);
@@ -121,7 +196,8 @@ ul {
 
   .brand,
   .nav-item,
-  .section-heading {
+  .section-heading,
+  .group-toggle {
     justify-content: center;
     padding-left: var(--space-2);
     padding-right: var(--space-2);
@@ -143,7 +219,40 @@ ul {
     white-space: nowrap;
   }
 
-  .playlists-body {
+  .playlists {
+    position: relative;
+  }
+
+  .playlists-body.as-flyout {
     display: none;
+  }
+
+  .playlists-body.as-flyout.flyout-open {
+    display: block;
+    position: absolute;
+    left: calc(100% + var(--space-2));
+    top: 0;
+    z-index: 2;
+    width: 220px;
+    max-height: 70vh;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .playlists-body.as-flyout .label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: hidden;
+    clip-path: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .playlists-body.as-flyout .group-toggle {
+    justify-content: flex-start;
   }
 }
