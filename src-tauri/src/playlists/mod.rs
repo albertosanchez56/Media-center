@@ -1,6 +1,7 @@
-//! Playlists de una sola biblioteca. No añade apariciones ni abre archivos.
+//! Playlists de una sola biblioteca. Las apariciones no copian fichas ni abren archivos.
 
 pub mod commands;
+pub mod items;
 
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use serde::Serialize;
@@ -21,9 +22,8 @@ pub struct Playlist {
 
 pub fn list_playlists(db: &Database) -> Result<Vec<Playlist>, String> {
     db.with_connection(|connection| {
-        let mut statement = connection.prepare(
-            "SELECT id, name, library FROM playlists ORDER BY name COLLATE NOCASE, id",
-        )?;
+        let mut statement = connection
+            .prepare("SELECT id, name, library FROM playlists ORDER BY name COLLATE NOCASE, id")?;
         let rows = statement.query_map([], |row| {
             let library: Option<String> = row.get(2)?;
             Ok(Playlist {
@@ -71,7 +71,7 @@ pub fn rename_playlist(db: &Database, id: i64, name: &str) -> Result<Playlist, S
             };
             if current.library.is_none() {
                 return Ok(Err(
-                    "Esta playlist no tiene una biblioteca y no se modifica.".to_string()
+                    "Esta playlist no tiene una biblioteca y no se modifica.".to_string(),
                 ));
             }
             tx.execute(
@@ -99,7 +99,7 @@ pub fn delete_playlist(db: &Database, id: i64) -> Result<(), String> {
             };
             if current.library.is_none() {
                 return Ok(Err(
-                    "Esta playlist no tiene una biblioteca y no se modifica.".to_string()
+                    "Esta playlist no tiene una biblioteca y no se modifica.".to_string(),
                 ));
             }
             tx.execute("DELETE FROM playlists WHERE id = ?1", params![id])?;
@@ -110,7 +110,7 @@ pub fn delete_playlist(db: &Database, id: i64) -> Result<(), String> {
     outcome
 }
 
-fn read_playlist(
+pub(crate) fn read_playlist(
     tx: &rusqlite::Transaction<'_>,
     id: i64,
 ) -> Result<Option<Playlist>, rusqlite::Error> {
@@ -129,7 +129,7 @@ fn read_playlist(
     .optional()
 }
 
-fn usable_library(library: Option<String>) -> Option<String> {
+pub(crate) fn usable_library(library: Option<String>) -> Option<String> {
     match library.as_deref() {
         Some("music" | "video" | "movie") => library,
         _ => None,
@@ -249,7 +249,10 @@ mod tests {
         assert_eq!(renamed.name, "Ñandú 🎵");
         assert_eq!(renamed.library.as_deref(), Some("music"));
         let listed = list_playlists(&db).unwrap();
-        let kept = listed.iter().find(|playlist| playlist.id == first.id).unwrap();
+        let kept = listed
+            .iter()
+            .find(|playlist| playlist.id == first.id)
+            .unwrap();
         assert_eq!(kept.name, "Igual");
     }
 
@@ -305,9 +308,12 @@ mod tests {
             .with_connection(|connection| {
                 Ok((
                     connection.query_row("SELECT COUNT(*) FROM playlists", [], |row| row.get(0))?,
-                    connection.query_row("SELECT COUNT(*) FROM playlist_items", [], |row| row.get(0))?,
-                    connection.query_row("SELECT COUNT(*) FROM media_items", [], |row| row.get(0))?,
-                    connection.query_row("SELECT COUNT(*) FROM media_images", [], |row| row.get(0))?,
+                    connection
+                        .query_row("SELECT COUNT(*) FROM playlist_items", [], |row| row.get(0))?,
+                    connection
+                        .query_row("SELECT COUNT(*) FROM media_items", [], |row| row.get(0))?,
+                    connection
+                        .query_row("SELECT COUNT(*) FROM media_images", [], |row| row.get(0))?,
                 ))
             })
             .unwrap();
@@ -332,7 +338,10 @@ mod tests {
         .unwrap();
         let listed = list_playlists(&db).unwrap();
         assert_eq!(listed.len(), 2);
-        let legacy = listed.iter().find(|playlist| playlist.name == "Antigua").unwrap();
+        let legacy = listed
+            .iter()
+            .find(|playlist| playlist.name == "Antigua")
+            .unwrap();
         assert_eq!(legacy.library, None);
         assert!(listed.iter().any(|playlist| playlist.id == kept.id));
         assert_eq!(

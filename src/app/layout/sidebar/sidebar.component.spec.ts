@@ -37,6 +37,19 @@ class FakePlaylists extends PlaylistTransport {
     this.rows = this.rows.filter((row) => row.id !== id);
     return Promise.resolve();
   }
+
+  listItems(): Promise<[]> {
+    return Promise.resolve([]);
+  }
+  addItems(): Promise<[]> {
+    return Promise.resolve([]);
+  }
+  removeItem(): Promise<[]> {
+    return Promise.resolve([]);
+  }
+  reorderItems(): Promise<[]> {
+    return Promise.resolve([]);
+  }
 }
 
 describe('SidebarComponent', () => {

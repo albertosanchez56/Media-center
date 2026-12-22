@@ -2,7 +2,7 @@
   <header class="view-header">
     <span class="view-icon"><app-icon name="playlist" /></span>
     <div class="view-titles">
-      <p class="eyebrow">Playlist · {{ libraryLabel() }}</p>
+      <p class="eyebrow">Playlist · {{ libraryLabel() }} · {{ items().length }} apariciones</p>
       <h1 [title]="current.name">{{ current.name }}</h1>
     </div>
   </header>
@@ -10,11 +10,20 @@
   @if (current.library === null) {
     <p class="notice">Esta playlist no tiene una biblioteca de esta versión. No se modifica.</p>
   } @else {
-    <p class="notice">Todavía no se pueden añadir fichas a esta playlist.</p>
     <div class="actions">
+      <button type="button" (click)="startPick()" [disabled]="busy()">Añadir fichas</button>
       <button type="button" (click)="startRename()" [disabled]="busy()">Renombrar</button>
       <button type="button" class="danger" (click)="askDelete()" [disabled]="busy()">Eliminar</button>
     </div>
+  }
+
+  @if (picking() && libraryInfo(); as library) {
+    <app-playlist-picker
+      [library]="library"
+      [playlistId]="current.id"
+      (closed)="closePick()"
+      (added)="closePick()"
+    />
   }
 
   @if (renaming()) {
@@ -48,6 +57,92 @@
   }
   @if (catalogError(); as message) {
     <p class="error" role="alert">{{ message }}</p>
+  }
+  @if (itemsError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  @if (itemsLoading() && items().length === 0) {
+    <p class="notice" role="status">Cargando las apariciones…</p>
+  } @else if (items().length === 0) {
+    <app-empty-state
+      icon="playlist"
+      heading="Esta playlist todavía no tiene fichas"
+      text="Añade fichas de su biblioteca. La misma ficha puede aparecer más de una vez."
+    />
+  } @else {
+    <ol class="appearances" aria-label="Apariciones de la playlist">
+      @for (item of items(); track item.id; let index = $index) {
+        <li
+          class="appearance"
+          [class.drop-target]="dropIndex() === index"
+          [class.dragging]="draggingId() === item.id"
+          [attr.data-appearance-id]="item.id"
+        >
+          @if (current.library !== null) {
+            <button
+              type="button"
+              class="grip"
+              [disabled]="busy()"
+              [attr.aria-label]="'Arrastrar ' + appearanceLabel(item, index)"
+              [title]="'Arrastrar ' + appearanceLabel(item, index)"
+              (pointerdown)="onGripPointerDown($event, item.id)"
+            >
+              <app-icon name="grip" />
+            </button>
+          }
+          <span class="position">{{ index + 1 }}</span>
+          <div class="appearance-text">
+            <span class="appearance-title" [title]="shownTitle(item)">{{ shownTitle(item) }}</span>
+            @if (item.artist.trim()) {
+              <span class="appearance-artist" [title]="item.artist">{{ item.artist }}</span>
+            }
+          </div>
+          @if (current.library !== null) {
+            <div class="appearance-actions">
+              <button
+                type="button"
+                class="icon-button"
+                [disabled]="busy() || index === 0"
+                [attr.aria-label]="'Subir ' + appearanceLabel(item, index)"
+                [title]="'Subir ' + appearanceLabel(item, index)"
+                (click)="move(item.id, -1)"
+              >
+                <app-icon name="up" />
+              </button>
+              <button
+                type="button"
+                class="icon-button"
+                [disabled]="busy() || index === items().length - 1"
+                [attr.aria-label]="'Bajar ' + appearanceLabel(item, index)"
+                [title]="'Bajar ' + appearanceLabel(item, index)"
+                (click)="move(item.id, 1)"
+              >
+                <app-icon name="down" />
+              </button>
+              <button
+                type="button"
+                class="icon-button"
+                [disabled]="busy()"
+                [attr.aria-label]="'Quitar ' + appearanceLabel(item, index)"
+                [title]="'Quitar ' + appearanceLabel(item, index)"
+                (click)="removeAppearance(item.id)"
+              >
+                <app-icon name="close" />
+              </button>
+            </div>
+          }
+        </li>
+      }
+      @if (draggingId() !== null) {
+        <li
+          class="drop-end"
+          [class.drop-target]="dropIndex() === items().length"
+        >
+          Soltar al final
+        </li>
+      }
+    </ol>
   }
 } @else {
   <p class="notice">La playlist no existe.</p>

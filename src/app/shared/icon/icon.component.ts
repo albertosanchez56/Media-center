@@ -13,6 +13,10 @@ const PATHS = {
   volume: 'M4 9h4l5-4v14l-5-4H4z M17 9a4 4 0 0 1 0 6',
   'now-playing': 'M4 4h16v16H4z M8 15l3-4 2 3 2-2 3 3',
   favorite: 'M12 3.4l2.1 4.4 4.8.7-3.5 3.4.8 4.8L12 14.4 7.8 16.7l.8-4.8L5.1 8.5l4.8-.7z',
+  up: 'M12 19V5 M5 12l7-7 7 7',
+  down: 'M12 5v14 M5 12l7 7 7-7',
+  close: 'M6 6l12 12 M18 6L6 18',
+  grip: 'M8 7h8 M8 12h8 M8 17h8',
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -211,7 +211,7 @@ Borrado del archivo de imagen:
 
 En la primera versión la aplicación rechaza crear una playlist con `library` nula. Con biblioteca, rechaza apariciones de fichas de otra biblioteca. No hay un `CHECK` que cruce tablas: es una regla de la aplicación. Una playlist mixta futura usará `NULL` y no necesita migración.
 
-Desde F6.1, `playlist_create` exige `music`, `video` o `movie` y deja `description` y `source_url` nulos. El nombre se recorta en los extremos, no puede quedar vacío, es una sola línea y admite hasta 1024 caracteres Unicode. No hay unicidad de nombre. `playlist_list` ordena por `name COLLATE NOCASE` y, a igual nombre, por `id`. Una fila con biblioteca nula o desconocida se devuelve y no se reescribe. `playlist_rename` y `playlist_delete` usan el identificador y no modifican una playlist cuya biblioteca no sea una de esas tres. Borrar la playlist borra sus apariciones por `ON DELETE CASCADE`. Las fichas y los archivos siguen. F6.1 no inserta en `playlist_items`. La migración 1 no cambia.
+Desde F6.1, `playlist_create` exige `music`, `video` o `movie` y deja `description` y `source_url` nulos. El nombre se recorta en los extremos, no puede quedar vacío, es una sola línea y admite hasta 1024 caracteres Unicode. No hay unicidad de nombre. `playlist_list` ordena por `name COLLATE NOCASE` y, a igual nombre, por `id`. Una fila con biblioteca nula o desconocida se devuelve y no se reescribe. `playlist_rename` y `playlist_delete` usan el identificador y no modifican una playlist cuya biblioteca no sea una de esas tres. Borrar la playlist borra sus apariciones por `ON DELETE CASCADE`. Las fichas y los archivos siguen. F6.1 no inserta en `playlist_items`. Desde F6.2, `playlist_items_add` añade al final solo fichas de la biblioteca de esa playlist. La migración 1 no cambia.
 
 ### playlist_items
 
@@ -226,7 +226,7 @@ Apariciones ordenadas. La misma ficha puede aparecer más de una vez.
 
 No hay unicidad de (`playlist_id`, `media_item_id`). Quitar una aparición borra esa fila y no borra la ficha, el archivo ni las demás apariciones. Borrar la ficha borra sus apariciones.
 
-Reordenar se hace en una transacción de dos pasos, porque SQLite comprueba la unicidad fila a fila.
+Desde F6.2, `playlist_items_list` devuelve las apariciones ordenadas por `position` y, a igual posición, por `id`. `playlist_items_remove` borra una aparición de esa playlist y compacta las posiciones. `playlist_items_reorder` recibe la secuencia anterior de identificadores y la nueva. Si el orden actual ya no coincide, no escribe. Reordenar y compactar ocurren en una transacción `IMMEDIATE`. SQLite comprueba `UNIQUE (playlist_id, position)` fila a fila, así que cada aparición pasa primero por una posición temporal libre, sin `INSERT OR REPLACE`, y después recibe posiciones consecutivas desde 0. Una playlist con biblioteca nula no se modifica. La migración 1 no cambia.
 
 ### download_batches
 

@@ -1,0 +1,74 @@
+<section class="picker" aria-labelledby="picker-title">
+  <header class="picker-header">
+    <h2 id="picker-title">Añadir fichas de {{ library().name }}</h2>
+    <button type="button" class="icon-button" title="Cerrar" aria-label="Cerrar el selector" (click)="cancel()">
+      <app-icon name="close" />
+    </button>
+  </header>
+
+  <div class="picker-tools">
+    <label class="search">
+      <input
+        type="search"
+        aria-label="Buscar fichas para la playlist"
+        placeholder="Buscar en esta biblioteca"
+        [value]="query()"
+        (input)="onSearch($event)"
+      />
+    </label>
+    <button type="button" [attr.aria-pressed]="favoritesOnly()" (click)="toggleFavorites()">Favoritos</button>
+    <div class="view-switch" role="group" aria-label="Presentación">
+      <button type="button" [attr.aria-pressed]="view() === 'grid'" (click)="view.set('grid')">Cuadrícula</button>
+      <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">Lista</button>
+    </div>
+  </div>
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  @if (loading() && cards().length === 0) {
+    <p role="status">Cargando la biblioteca…</p>
+  } @else if (cards().length === 0) {
+    <app-empty-state
+      [icon]="library().icon"
+      heading="No hay fichas para añadir"
+      text="Prueba con otra búsqueda o importa contenido en esta biblioteca."
+    />
+  } @else {
+    <div class="cards" [attr.data-view]="view()">
+      @for (card of cards(); track card.id) {
+        <button
+          type="button"
+          class="card"
+          [class.selected]="isSelected(card.id)"
+          [attr.aria-pressed]="isSelected(card.id)"
+          [attr.aria-label]="'Seleccionar ' + shownTitle(card)"
+          [title]="shownTitle(card)"
+          (click)="toggle(card)"
+        >
+          <span class="cover">
+            @if (imageOf(card); as url) {
+              <img [src]="url" alt="" (error)="coverFailed(card.id)" />
+            } @else {
+              <app-icon [name]="library().icon" />
+            }
+          </span>
+          <span class="title">{{ shownTitle(card) }}</span>
+          @if (card.artist.trim()) {
+            <span class="artist">{{ card.artist }}</span>
+          }
+        </button>
+      }
+    </div>
+    @if (hasMore()) {
+      <button type="button" (click)="loadMore()" [disabled]="loading()">Cargar más</button>
+    }
+  }
+
+  <div class="picker-actions">
+    <p>{{ selected().length }} fichas seleccionadas</p>
+    <button type="button" (click)="confirm()" [disabled]="selected().length === 0 || busy()">Añadir a la playlist</button>
+    <button type="button" (click)="cancel()" [disabled]="busy()">Cancelar</button>
+  </div>
+</section>

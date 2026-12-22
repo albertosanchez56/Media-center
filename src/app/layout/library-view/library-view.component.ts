@@ -21,6 +21,8 @@ import { LibraryCard, LibraryDetail, LibraryTransport } from '../../library/libr
 import { ItemDetailComponent } from '../item-detail/item-detail.component';
 import { Library, LibraryId } from '../../navigation/navigation';
 import { NavigationService } from '../../navigation/navigation.service';
+import { PlaylistCatalog } from '../../playlists/playlist-catalog';
+import { PlaylistItemsCatalog } from '../../playlists/playlist-items-catalog';
 import { describeError } from '../../shared/describe-error';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
 import { IconComponent } from '../../shared/icon/icon.component';
@@ -51,6 +53,8 @@ export class LibraryViewComponent {
   private openedFromId: number | null = null;
 
   protected readonly catalog = inject(LibraryCatalog);
+  private readonly playlists = inject(PlaylistCatalog);
+  private readonly playlistItems = inject(PlaylistItemsCatalog);
   protected readonly view = signal<'grid' | 'list'>('grid');
   protected readonly query = signal('');
   protected readonly favoritesOnly = signal(false);
@@ -60,6 +64,11 @@ export class LibraryViewComponent {
   protected readonly detailPhase = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
   protected readonly detailItem = signal<LibraryDetail | null>(null);
   protected readonly detailError = signal<string | null>(null);
+  protected readonly selecting = signal(false);
+  protected readonly selectedIds = signal<number[]>([]);
+  protected readonly destinationId = signal<number | null>(null);
+  protected readonly addError = signal<string | null>(null);
+  protected readonly adding = this.playlistItems.busy;
 
   readonly library = input.required<Library>();
 
@@ -74,6 +83,7 @@ export class LibraryViewComponent {
       if (libraryChanged) {
         this.seenLibrary = library;
         untracked(() => {
+          this.cancelSelect();
           this.dismissDetail(false);
           this.failedCovers.set(new Set());
           this.sentinelVisible = false;
@@ -108,6 +118,19 @@ export class LibraryViewComponent {
     });
 
     effect(() => {
+      if (!this.selecting()) {
+        return;
+      }
+      const playlists = this.libraryPlaylists();
+      untracked(() => {
+        const current = this.destinationId();
+        if (current === null || !playlists.some((playlist) => playlist.id === current)) {
+          this.destinationId.set(playlists[0]?.id ?? null);
+        }
+      });
+    });
+
+    effect(() => {
       const loading = this.catalog.loading();
       const finished = this.wasLoading && !loading;
       this.wasLoading = loading;
@@ -136,6 +159,64 @@ export class LibraryViewComponent {
 
   protected toggleFavorite(card: LibraryCard): void {
     void this.catalog.setFavorite(card.id, !card.favorite);
+  }
+
+  protected libraryPlaylists() {
+    return this.playlists.playlists().filter((playlist) => playlist.library === this.library().id);
+  }
+
+  protected startSelect(): void {
+    this.playlists.load();
+    this.selecting.set(true);
+    this.selectedIds.set([]);
+    this.destinationId.set(this.libraryPlaylists()[0]?.id ?? null);
+    this.addError.set(null);
+  }
+
+  protected cancelSelect(): void {
+    this.selecting.set(false);
+    this.selectedIds.set([]);
+    this.destinationId.set(null);
+    this.addError.set(null);
+  }
+
+  protected isSelected(id: number): boolean {
+    return this.selectedIds().includes(id);
+  }
+
+  protected onCardActivate(card: LibraryCard): void {
+    if (this.selecting()) {
+      this.selectedIds.update((ids) =>
+        ids.includes(card.id) ? ids.filter((id) => id !== card.id) : [...ids, card.id],
+      );
+      return;
+    }
+    this.openDetail(card);
+  }
+
+  protected onDestination(event: Event): void {
+    const target = event.target;
+    const value = target instanceof HTMLSelectElement ? Number(target.value) : NaN;
+    this.destinationId.set(Number.isFinite(value) ? value : null);
+  }
+
+  protected async confirmAdd(): Promise<void> {
+    const playlistId = this.destinationId();
+    const ids = this.selectedIds();
+    if (playlistId === null || ids.length === 0 || this.adding()) {
+      return;
+    }
+    const playlist = this.libraryPlaylists().find((entry) => entry.id === playlistId);
+    if (playlist === undefined) {
+      this.addError.set('Elige una playlist de esta biblioteca.');
+      return;
+    }
+    const saved = await this.playlistItems.add(playlistId, ids);
+    if (saved) {
+      this.cancelSelect();
+    } else {
+      this.addError.set(this.playlistItems.error() ?? 'No se ha podido guardar la playlist.');
+    }
   }
 
   protected openDetail(card: LibraryCard): void {

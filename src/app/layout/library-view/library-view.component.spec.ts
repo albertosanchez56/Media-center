@@ -19,6 +19,8 @@ import {
 } from '../../library/library-transport';
 import { LIBRARIES } from '../../navigation/navigation';
 import { NavigationService } from '../../navigation/navigation.service';
+import { PlaylistCatalog } from '../../playlists/playlist-catalog';
+import { Playlist, PlaylistTransport } from '../../playlists/playlist-transport';
 import { LibraryViewComponent } from './library-view.component';
 
 class FakeDialog extends FileDialog {
@@ -179,14 +181,32 @@ function card(id: number, libraryTitle: string, cover: string | null, favorite =
 describe('LibraryViewComponent', () => {
   const dialog = new FakeDialog();
   let library: FakeLibrary;
+  const added: { playlistId: number; mediaItemIds: number[] }[] = [];
 
   beforeEach(async () => {
     library = new FakeLibrary();
+    added.length = 0;
     await TestBed.configureTestingModule({
       imports: [LibraryViewComponent],
       providers: [
         { provide: FileDialog, useValue: dialog },
         { provide: LibraryTransport, useValue: library },
+        {
+          provide: PlaylistTransport,
+          useValue: {
+            list: () => Promise.resolve([{ id: 7, name: 'Viaje', library: 'music' } satisfies Playlist]),
+            create: () => Promise.reject('no'),
+            rename: () => Promise.reject('no'),
+            remove: () => Promise.resolve(),
+            listItems: () => Promise.resolve([]),
+            addItems: (request: { playlistId: number; mediaItemIds: number[] }) => {
+              added.push(request);
+              return Promise.resolve([]);
+            },
+            removeItem: () => Promise.resolve([]),
+            reorderItems: () => Promise.resolve([]),
+          },
+        },
         {
           provide: ImportTransport,
           useValue: {
@@ -790,6 +810,36 @@ describe('LibraryViewComponent', () => {
     fixture.detectChanges();
     expect(element.querySelector('.cards')?.getAttribute('data-view')).toBe('list');
     expect(element.querySelector('article img')?.getAttribute('src')).toBe('http://cover.localhost/user/nueva.png');
+    expect(library.calls.length).toBe(before);
+  });
+
+  it('adds selected cards to a playlist of this library without changing search or favorites', async () => {
+    library.page = { hasMore: false, items: [card(1, 'Canción A', null, true), card(2, 'Canción B', null)] };
+    const fixture = TestBed.createComponent(LibraryViewComponent);
+    fixture.componentRef.setInput('library', LIBRARIES[0]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const search = element.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'Canción';
+    search.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await fixture.whenStable();
+    const favorites = [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Favoritos')!;
+    favorites.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const before = library.calls.length;
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Añadir a playlist')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('[aria-label="Seleccionar Canción A"]')!.click();
+    fixture.detectChanges();
+    [...element.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Añadir')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(added).toEqual([{ playlistId: 7, mediaItemIds: [1] }]);
+    expect(search.value).toBe('Canción');
+    expect(favorites.getAttribute('aria-pressed')).toBe('true');
     expect(library.calls.length).toBe(before);
   });
 });

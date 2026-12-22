@@ -43,6 +43,10 @@ pub fn run() {
             playlists::commands::playlist_create,
             playlists::commands::playlist_rename,
             playlists::commands::playlist_delete,
+            playlists::commands::playlist_items_list,
+            playlists::commands::playlist_items_add,
+            playlists::commands::playlist_items_remove,
+            playlists::commands::playlist_items_reorder,
             engine::commands::engine_open,
             engine::commands::engine_stop,
             engine::commands::engine_set_pause,
@@ -77,6 +81,10 @@ pub fn run() {
         playlists::commands::playlist_create,
         playlists::commands::playlist_rename,
         playlists::commands::playlist_delete,
+        playlists::commands::playlist_items_list,
+        playlists::commands::playlist_items_add,
+        playlists::commands::playlist_items_remove,
+        playlists::commands::playlist_items_reorder,
     ]);
 
     let app = builder

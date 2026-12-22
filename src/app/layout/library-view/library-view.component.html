@@ -27,8 +27,33 @@
       <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">Lista</button>
     </div>
     <button type="button" class="import-button" (click)="openImport()">Importar</button>
+    <button type="button" (click)="startSelect()" [disabled]="selecting()">Añadir a playlist</button>
   </div>
 </header>
+
+@if (selecting()) {
+  <div class="playlist-select" role="region" aria-label="Añadir fichas a una playlist">
+    <p>{{ selectedIds().length }} fichas seleccionadas</p>
+    <label>
+      Playlist
+      <select [value]="destinationId() ?? ''" (change)="onDestination($event)">
+        @for (playlist of libraryPlaylists(); track playlist.id) {
+          <option [value]="playlist.id" [selected]="playlist.id === destinationId()">{{ playlist.name }}</option>
+        }
+      </select>
+    </label>
+    <button type="button" (click)="confirmAdd()" [disabled]="selectedIds().length === 0 || destinationId() === null || adding()">
+      Añadir
+    </button>
+    <button type="button" (click)="cancelSelect()" [disabled]="adding()">Cancelar</button>
+    @if (libraryPlaylists().length === 0) {
+      <p>No hay playlists de esta biblioteca.</p>
+    }
+    @if (addError(); as message) {
+      <p role="alert">{{ message }}</p>
+    }
+  </div>
+}
 
 <app-import-panel />
 
@@ -68,13 +93,14 @@
   } @else {
     <div class="cards" [attr.data-view]="view()">
       @for (card of catalog.cards(); track card.id) {
-        <article class="card" [attr.data-item-id]="card.id">
+        <article class="card" [class.selected]="selecting() && isSelected(card.id)" [attr.data-item-id]="card.id">
           <button
             type="button"
             class="open-card"
             [attr.data-item-id]="card.id"
-            [attr.aria-label]="'Ver ficha de ' + shownTitle(card)"
-            (click)="openDetail(card)"
+            [attr.aria-pressed]="selecting() ? isSelected(card.id) : null"
+            [attr.aria-label]="(selecting() ? 'Seleccionar ' : 'Ver ficha de ') + shownTitle(card)"
+            (click)="onCardActivate(card)"
           ></button>
           <div class="cover">
             @if (imageOf(card); as url) {

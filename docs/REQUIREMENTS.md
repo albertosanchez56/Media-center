@@ -25,7 +25,7 @@ El esquema de [DATABASE.md](DATABASE.md) que da forma a estos requisitos está a
 | B-05 | Se puede buscar dentro de la biblioteca | Confirmado. Hecho en F4.2: título, artista y álbum de la biblioteca activa |
 | B-06 | Se puede filtrar el contenido | Confirmado. Hecho en F4.3 el filtro de favoritos de la biblioteca activa. Los demás campos siguen pendientes |
 | B-07 | Cada ficha puede marcarse como favorita | Confirmado. Hecho en F4.3. El favorito es de la ficha y se conserva al reiniciar |
-| B-08 | Se pueden crear playlists | Confirmado. F6.1 crea, renombra y elimina playlists de una biblioteca. Añadir fichas sigue en F6.2 |
+| B-08 | Se pueden crear playlists | Confirmado. F6.1 crea, renombra y elimina playlists de una biblioteca. F6.2 añade, quita y reordena apariciones. La misma ficha puede aparecer varias veces |
 | B-09 | Se pueden crear colecciones | Previsto. Falta definir en qué se diferencian de una playlist |
 | B-10 | Habrá categorías personalizadas | Previsto. Las reglas exactas están pendientes |
 | B-11 | Un mismo archivo físico puede tener fichas distintas, cada una con sus metadatos y sus imágenes | Confirmado (DC-21). La importación crea una sola ficha. La segunda está hecha en F3.5 |
@@ -145,7 +145,7 @@ Las columnas del esquema inicial están aprobadas en [DATABASE.md](DATABASE.md).
 | ID | Requisito | Estado |
 | --- | --- | --- |
 | U-01 | Tema oscuro, aspecto moderno y adaptación al tamaño de la ventana | Confirmado |
-| U-02 | Menú lateral izquierdo con las bibliotecas y las playlists | Confirmado. Desde F6.1 el menú crea, lista, abre, renombra y elimina playlists de una biblioteca. Las playlists se agrupan en Música, Vídeos y Películas |
+| U-02 | Menú lateral izquierdo con las bibliotecas y las playlists | Confirmado. Desde F6.1 el menú crea, lista, abre, renombra y elimina playlists de una biblioteca. Las playlists se agrupan en Música, Vídeos y Películas. Desde F6.2 la playlist abierta muestra sus apariciones y permite añadir, quitar y reordenar |
 | U-03 | Zona central para el contenido | Confirmado |
 | U-04 | Panel derecho para la reproducción musical | Confirmado |
 | U-05 | Controles globales de reproducción | Confirmado |

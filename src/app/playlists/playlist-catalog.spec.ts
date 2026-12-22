@@ -23,6 +23,18 @@ class FakePlaylists extends PlaylistTransport {
   remove(): Promise<void> {
     return Promise.resolve();
   }
+  listItems(): Promise<[]> {
+    return Promise.resolve([]);
+  }
+  addItems(): Promise<[]> {
+    return Promise.resolve([]);
+  }
+  removeItem(): Promise<[]> {
+    return Promise.resolve([]);
+  }
+  reorderItems(): Promise<[]> {
+    return Promise.resolve([]);
+  }
 }
 
 describe('PlaylistCatalog', () => {
